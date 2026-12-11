@@ -15,6 +15,7 @@ FILES = {'app/backend/server/result_display_routes.py': '72ffd5fbedc2b918f0340e0
  'app/web/remote/js/features/resultContextMenu.mjs': 'def28df6bb486490f82297346a6aa5058855a8b76f0a60f6f0cbd6316858413d',
  'app/web/remote/js/features/resultHistory.mjs': '4e518f97c439f2a3d2bc2114cfcca35daee990cc499c4a58b4f3555a5a48575b',
  'app/web/remote/js/features/tagAssist.mjs': 'a27dd966a35e8ba73000ccb815fe7de82dfccd87eb1386472d46c3b6b7a148bb',
+ 'app/web/remote/js/features/tagSearchPopup.mjs': '7140a6a3a2ae65e8b0d71c84dc87dedb20332da68fa2877b9bc38925698f617e',
  'core/artist_thumbnail_service.py': 'df04a0876d3e385ad362397227b98069d086f96a729f4c16f988211bd0e1c38e',
  'core/extension_runtime.py': '0d5797d7677bf6f2170319ea22206c4a5e7ea0e864f866ec37ac8b58c5f120c0',
  'core/headless_save_service.py': 'b6038bf47aa6945a7377296cacacdce2bdcd8366c34b71a466584f4cee9a6d0e',

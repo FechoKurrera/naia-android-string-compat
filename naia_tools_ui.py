@@ -197,10 +197,15 @@ def _injection(panel_url):
     directory = Path(__file__).resolve().parent
     scripts = [directory / "vendor/html2canvas-1.4.1.min.js", directory / "naia_screen_agent.js",
                directory / "naia_history_library.js"]
+    studio = ["naia_studio_artists.js", "naia_studio_base.js", "naia_studio_tags.js",
+              "naia_studio_import.js", "naia_studio.js"]
+    # Isolate the editor from the existing bridge and history listeners.
+    tools = "\n;\n".join((directory / name).read_text(encoding="utf-8") for name in studio)
+    tools = tools.replace("</script", "<\\/script")
     libraries = "\n".join(path.read_text(encoding="utf-8") for path in scripts)
     # Inline only packaged static assets. Never insert device data in scripts.
     libraries = libraries.replace("</script", "<\\/script")
-    return '<script>' + libraries + '</script>' + r'''<script>(()=>{
+    return '<script>' + libraries + '</script><script>' + tools + '</script>' + r'''<script>(()=>{
 if(window.__naiaAndroidToolsPanel)return;window.__naiaAndroidToolsPanel=true;
 const panelURL=new URL(PANEL_URL);const panelOrigin=panelURL.origin;
 panelURL.hash += '&parent='+encodeURIComponent(location.origin);
@@ -263,6 +268,17 @@ window.__naiaInstallHistoryLibrary?.({request:historyCall,asset:(id,kind)=>histo
 })();</script>'''.replace("PANEL_URL", json.dumps(panel_url))
 
 
+def _patch_dictionary(text):
+    """Only merge private rows after the host rejects stale query/tab responses."""
+    marker = "    rows = Array.isArray(message?.results) ? message.results : [];"
+    if text.count(marker) != 1 or "win.__naiaStudioSearch" in text:
+        return text
+    return text.replace(marker, marker + """
+    if (typeof win.__naiaStudioSearch === 'function') {
+      rows = win.__naiaStudioSearch(query, activeTab, rows);
+    }""", 1)
+
+
 def _response_text(response):
     if getattr(response, "status_code", 200) != 200:
         raise RuntimeError("NAIA 화면 파일을 읽지 못했습니다.")
@@ -320,6 +336,8 @@ def install_ui(controller, folder_module, memory_module, autocomplete_module=Non
 
     def web_asset(root, asset_path, *, default_media_type="application/octet-stream"):
         previous = previous_asset(root, asset_path, default_media_type=default_media_type)
+        if active and Path(root).resolve() == asset_root and asset_path == "features/tagSearchPopup.mjs":
+            return wrap_response(previous, _patch_dictionary(_response_text(previous)), "text/javascript")
         if active and Path(root).resolve() == asset_root and asset_path in assets:
             return wrap_response(previous, adapt(asset_path, _response_text(previous)), "text/javascript")
         return previous

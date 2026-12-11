@@ -25,6 +25,8 @@ _MODULE_NAMES = ("naia_folder_open", "naia_artist_memory", "naia_device_bridge",
                  "naia_autocomplete", "naia_media_store")
 _RUNTIME_FILES = ("main.py", *(name + ".py" for name in _MODULE_NAMES),
                   "android_tools_panel.html", "naia_screen_agent.js", "naia_history_library.js",
+                  "naia_studio_artists.js", "naia_studio_base.js", "naia_studio_tags.js",
+                  "naia_studio_import.js", "naia_studio.js",
                   "vendor/html2canvas-1.4.1.min.js", "promptserver-source-manifest.json")
 _controller = None
 
@@ -299,7 +301,7 @@ class Controller:
              "help": "원작자 GitHub에서 검증된 실행 파일을 받아 이 기기 안에서 시작합니다. 생성은 실행하지 않습니다."},
             {"key": "comic_status", "type": "action", "label": "Comic Maker 연결 상태 확인",
              "help": message},
-        ], title="Android 도구 0.2.10", on_action=self.panel_action)
+        ], title="Android 도구 0.2.11", on_action=self.panel_action)
 
     def panel_action(self, key):
         if key == "help":
