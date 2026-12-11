@@ -4,23 +4,25 @@
   "main": {
     "files": {
       "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-      "NOTICE.txt": "7df192033beeb49ac45c5c4caf4d230d9a7441f1701fa1c247b9ad9feda1f76b",
-      "README.md": "7fc3ced0faa6d7f04bea2b6a347b48ba9cd576e223acacb3c8ff46397814daad",
-      "android_tools_panel.html": "ffbf7a67db0bb1767deec213752c8142920b7e94bd5396548989c21a617c988e",
-      "extension.json": "1f1d0b84a6823fcdf722003b14b3f55e08203136d85f3dc2e283da4c1f069666",
-      "main.py": "93ea2014a4d7da522ab3c4d41595eaafba0bc105005311b3f0d3288b9e4154c9",
-      "naia_android_tree.py": "88df8f6c5bc4de6cd0e39d58c1036806fed34da65b0ea38388f7cbb9241d3a4e",
+      "NOTICE.txt": "501c516179031d8a0426c84416c2eb0f6120d6a82e23e268efe7cac9de27ebd0",
+      "README.md": "5d1f91316c82b1637da76eaa01a5147ca22811f079842deab8b345df745f141b",
+      "android_tools_panel.html": "2455991812582ad03ab337bb7886ab56a6d4f465bff6d22af936911ed57774b2",
+      "extension.json": "5cb3bcae2c1b5976378a08d443993a9084e5f5a4fd92dcb2ced8f06d824c8d12",
+      "main.py": "08639f1cdfe89137edb4d9a63b9738263b8787ebf167be2b7f9dab8797766dc6",
+      "naia_android_tree.py": "972334b4ac3499f52d0e5534db06ab5da441365f7c3db049c9ddd4bf40889e26",
       "naia_artist_memory.py": "bfc933f608024bf34477a2d993406516516a3e9395124796bc0b593c9c046b9d",
+      "naia_autocomplete.py": "36f76720f028354b46206ede3f4b0ce0899fcb02726608dead124bf982ed9130",
       "naia_comic_compat.py": "88eb4ebb2cbab3795308a6be88dfd0bce535d25d8346c2e05079566f62dc77e2",
       "naia_device_bridge.py": "760ced68c9b6f54d9af0e72c0b937497a08dad13c0ab172b72c476e9d101f9a9",
-      "naia_folder_open.py": "6a716369b4022e20ac41199651b57301ec9f662c748f5f7c33eafc34086f595a",
-      "naia_history_library.js": "11886b73802ba89e2c1bc481efe9891d4641bb7b893b32bf2c7818e46a5b3d02",
-      "naia_history_library.py": "68ae85ac33e3b6dbda70a0012d6cf88f93151d6291eb09b36c341cfdea7cc14f",
+      "naia_folder_open.py": "274d47ddea2a00b78c3f07c34ef4777de45a9ba36123bae16e1a81900d79a846",
+      "naia_history_library.js": "414ce6e36e98d9ceec7c4b4ef46e5d44819b2d77301ba94d70fb30f630587569",
+      "naia_history_library.py": "2f410d47cacca3a84685e29f41f35004400ceac8ebd39a65f54fdb7637a40573",
       "naia_local_photo_picker.py": "84ec5d09900b5633ea07ffbf5b7e7d8651257acfed7995ba4f289f0b641693e2",
+      "naia_media_store.py": "91864cf89df170bf181f0032a9b933996c6b782a6d6cd9141a81ae5f740ad882",
       "naia_prompt_server.py": "fac89e229984b7b88f40f65c814a8b5af96ac05e2a10e5410a335085edec4be2",
       "naia_screen_agent.js": "d5812a684d52d62ff31aa8f1d29cbd045f7190f484731edb4132e44f29491fff",
       "naia_screen_service.py": "ce5698bd73e1d83bd6d7ac5d310d16784fbc10f61cd1ab047ecb3e180819ee71",
-      "naia_tools_ui.py": "820ed26f3053d5b7f8199a735ab7ab3a4fa09ad68a9a3555734392c7a1bab82a",
+      "naia_tools_ui.py": "46bf259b826cfb82738e6cd3019230d6aad11d44e1f5438a9e943fa1b55a8c4a",
       "promptserver-source-manifest.json": "5ccda4e0c0c985e11cbceeec23ca8f5e4d56f591038e4cadef1204f9517ae81e",
       "vendor/html2canvas-1.4.1.min.js": "e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb",
       "vendor/html2canvas-LICENSE.txt": "86200ce4e92d9a22c41c8647a55f7a5fddff304ff89b4d36ecc699ed8c123d2c"
@@ -103,6 +105,6 @@
       ]
     }
   },
-  "sha256": "7b0753902c77deb12a3e68b5d422e90d2520bff72e108d42d08a96390dfce6ac",
-  "target_version": "0.2.9"
+  "sha256": "639b5385d2418b8568719378791901008959d3d4c94fb9576100b97f664b3235",
+  "target_version": "0.2.10"
 }

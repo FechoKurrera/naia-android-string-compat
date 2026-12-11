@@ -22,8 +22,8 @@ ALLOWED_IDS = frozenset({TARGET_ID}) | LEGACY_IDS
 MIN_VERSION = (0, 2, 1)
 MANIFEST_NAME = "release-manifest.json"
 ARCHIVE_NAME = "naia-repair-payload.zip"
-PAYLOAD_SHA256 = "7b0753902c77deb12a3e68b5d422e90d2520bff72e108d42d08a96390dfce6ac"
-MANIFEST_SHA256 = "c4335e777c211a558d5da979bdd4ebe61cb5315962e6bb1012f4d68987facb43"
+PAYLOAD_SHA256 = "639b5385d2418b8568719378791901008959d3d4c94fb9576100b97f664b3235"
+MANIFEST_SHA256 = "63405d7958626159100d4c415ab35659b384d41a68d2ce37b7070333a9791a5e"
 MAX_ARCHIVE = 4 * 1024 * 1024
 MAX_CONTENT = 12 * 1024 * 1024
 MAX_MANIFEST = 128 * 1024
@@ -507,9 +507,9 @@ def register(ctx):
             ctx.show_toast(str(error), level="error")
 
     ctx.register_panel([
-        {"key": "apply_repair", "type": "action", "scope": "global", "label": "내장 0.2.9 수정본 적용", "help": "기존 Android 도구를 업데이트합니다. 연결·설정 파일은 보존합니다."},
+        {"key": "apply_repair", "type": "action", "scope": "global", "label": "내장 0.2.10 수정본 적용", "help": "기존 Android 도구를 업데이트합니다. 연결·설정 파일은 보존합니다."},
         {"key": "reload_repaired", "type": "action", "scope": "global", "label": "수정한 확장 다시 불러오기", "help": "수정본과 일치하고 기존에 승인한 확장만 다시 불러옵니다. 꺼 두거나 차단한 확장은 켜지 않습니다."},
         {"key": "check_remote", "type": "action", "scope": "global", "label": "GitHub 최신 수정본 확인", "help": "정해진 수정본 저장소에서 파일을 확인합니다. 자동으로 적용하지 않습니다."},
         {"key": "apply_remote", "type": "action", "scope": "global", "label": "확인한 수정본 적용", "help": "10분 이내 확인한 수정본만 적용합니다. 완료 후 ‘수정한 확장 다시 불러오기’를 누르세요."},
-    ], title="NAIA Android 업데이트 1.1", on_action=action)
+    ], title="NAIA Android 업데이트 1.1.1", on_action=action)
 
