@@ -24,8 +24,12 @@ def document_uri(directory, primary_root):
 
 
 def open_native_folder(directory):
-    """Only launch an already-readable document directory with an ACTION_VIEW handler."""
-    cursor = None
+    """Open a real shared directory; let the system browser read its own provider.
+
+    Querying ExternalStorageProvider here requires a SAF grant which the file
+    browser itself does not need. Package visibility can also hide a perfectly
+    valid handler from resolveActivity, so try the intent and catch launch errors.
+    """
     try:
         from java import jclass
         application = jclass("com.chaquo.python.Python").getPlatform().getApplication()
@@ -34,29 +38,49 @@ def open_native_folder(directory):
         if value is None:
             return {"opened": False, "reason": "not_external_directory"}
         uri = jclass("android.net.Uri").parse(value)
-        resolver = application.getContentResolver()
-        cursor = resolver.query(uri, ["mime_type"], None, None, None)
-        if cursor is None or not cursor.moveToFirst():
-            return {"opened": False, "reason": "directory_unavailable"}
-        index = cursor.getColumnIndex("mime_type")
-        if index < 0 or str(cursor.getString(index)) != DIRECTORY_MIME:
-            return {"opened": False, "reason": "not_document_directory"}
         intent_type = jclass("android.content.Intent")
         intent = intent_type(intent_type.ACTION_VIEW)
         intent.setDataAndType(uri, DIRECTORY_MIME)
         intent.addFlags(intent_type.FLAG_ACTIVITY_NEW_TASK)
-        if intent.resolveActivity(application.getPackageManager()) is None:
-            return {"opened": False, "reason": "no_folder_handler"}
-        application.startActivity(intent)
-        return {"opened": True}
+        try:
+            application.startActivity(intent)
+            return {"opened": True, "mode": "folder"}
+        except Exception:
+            # AOSP/Samsung may have no directory ACTION_VIEW activity. Their
+            # system file browser can still open at this directory via SAF.
+            # No result is consumed and no grant is persisted by this action.
+            intent = intent_type(intent_type.ACTION_OPEN_DOCUMENT)
+            intent.addCategory(intent_type.CATEGORY_OPENABLE)
+            intent.setType("image/*")
+            intent.putExtra("android.provider.extra.INITIAL_URI", uri)
+            intent.addFlags(intent_type.FLAG_ACTIVITY_NEW_TASK)
+            application.startActivity(intent)
+            return {"opened": True, "mode": "file_browser"}
     except Exception:
         return {"opened": False, "reason": "native_open_unavailable"}
-    finally:
-        if cursor is not None:
-            try:
-                cursor.close()
-            except Exception:
-                pass
+
+
+def install_location_hook(indexer, enabled=lambda: True):
+    """Adapt the existing, local-only and saved-image-validated backend route."""
+    from app.backend.server import result_display_routes as routes
+    previous = routes._open_location_target
+
+    def open_location(target):
+        if not enabled() or indexer.platform is None:
+            return previous(target)
+        folder = indexer.folder_for(target)
+        result = open_native_folder(folder)
+        if result.get("opened") is not True:
+            raise RuntimeError("저장 위치를 파일 앱에서 열지 못했습니다. Android 도구의 미디어 등록 상태를 확인하세요.")
+        return folder
+
+    routes._open_location_target = open_location
+
+    def restore():
+        if routes._open_location_target is open_location:
+            routes._open_location_target = previous
+
+    return restore
 
 
 _NATIVE = r'''

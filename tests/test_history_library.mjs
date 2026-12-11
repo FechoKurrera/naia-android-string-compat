@@ -312,6 +312,36 @@ test('source selections survive page changes and submit exact relative paths', a
   const data = f.calls.find(item => item.action === 'import').data; assert.equal(data.relative, 'nested'); assert.deepEqual(Array.from(data.files), ['nested/page1.png', 'nested/page2.png']); f.controller.destroy();
 });
 
+test('an already granted folder opens in app even when native picker is unavailable', async () => {
+  const root = {id: 'android_tree_1111222233334444', label: 'Pictures', available: true, source: 'android_grant'};
+  const f = fixture({request: async action => action === 'state' ? {roots: [root], total: 0, picker: {state: 'unavailable', selected: false}} : undefined});
+  await f.controller.open(); f.byText('사진 불러오기').click(); f.byText('Pictures허용한 폴더 열기').click(); await flush();
+  assert.equal(f.calls.find(x => x.action === 'browse').data.root_id, root.id);
+  f.byAria('one.png 미리보기').click(); await flush(); f.byText('이 사진 불러오기').click(); await flush();
+  const imported = f.calls.find(x => x.action === 'import').data;
+  assert.equal(imported.root_id, root.id); assert.deepEqual(Array.from(imported.files), ['one.png']);
+  assert.equal(f.calls.some(x => ['pick_folder', 'open_photo_picker'].includes(x.action)), false);
+  f.controller.destroy();
+});
+
+test('raw folder grant resolution keeps the granted root for previews and import', async () => {
+  const root = 'android_tree_aaaabbbbccccdddd';
+  const f = fixture({request: async (action, data) => action === 'browse' ? {
+    root_id: root, root_label: 'Granted Album', source: 'android_grant', relative: 'child', parent: '',
+    dirs: [], files: [{name: 'plain.webp', relative: 'child/plain.webp', size: 400}], page: 1, pages: 1, total: 1,
+  } : undefined});
+  await f.controller.open(); f.byText('사진 불러오기').click(); f.byText('앱 출력 폴더열기').click(); await flush();
+  assert.equal(f.sourceAssets.at(-1).root, root);
+  assert.equal(f.sourceAssets.at(-1).relative, 'child/plain.webp');
+  f.byAria('plain.webp 미리보기').click(); await flush();
+  assert.equal(f.sourceAssets.at(-1).root, root); assert.equal(f.sourceAssets.at(-1).kind, 'preview');
+  f.byText('이 사진 불러오기').click(); await flush();
+  const imported = f.calls.find(x => x.action === 'import').data;
+  assert.equal(imported.root_id, root); assert.equal(imported.relative, 'child');
+  assert.deepEqual(Array.from(imported.files), ['child/plain.webp']);
+  f.controller.destroy();
+});
+
 test('source thumbnail failures remain visible and late source responses cannot leak object URLs', async () => {
   const bad = fixture({sourceAsset: async () => { throw new Error('읽기 권한 없음'); }});
   await bad.controller.open(); bad.byText('사진 불러오기').click(); bad.byText('앱 출력 폴더열기').click(); await flush();

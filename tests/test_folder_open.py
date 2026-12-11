@@ -38,26 +38,28 @@ class FolderOpenTests(unittest.TestCase):
             file.write_bytes(b"not directory")
             self.assertIsNone(module.document_uri(file, root))
 
-    def test_native_checks_provider_handler_and_closes_cursor(self):
+    def test_native_opens_without_provider_grant_or_package_visibility(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             folder = root / "images"
             folder.mkdir()
-            events = []
-            mime = [module.DIRECTORY_MIME]
-            handler = [object()]
-            cursor = types.SimpleNamespace(moveToFirst=lambda: True, getColumnIndex=lambda name: 0,
-                getString=lambda index: mime[0], close=lambda: events.append("closed"))
-            resolver = types.SimpleNamespace(query=lambda *args: cursor)
-            app = types.SimpleNamespace(getContentResolver=lambda: resolver, getPackageManager=lambda: "pm",
-                startActivity=lambda intent: events.append(("started", intent.uri, intent.flags)))
+            events, fail = [], set()
+            def launch(intent):
+                events.append(intent)
+                if intent.action in fail:
+                    raise RuntimeError("activity unavailable")
+            app = types.SimpleNamespace(startActivity=launch)
             class Intent:
-                ACTION_VIEW = "view"
+                ACTION_VIEW, ACTION_OPEN_DOCUMENT = "view", "open_document"
+                CATEGORY_OPENABLE = "openable"
                 FLAG_ACTIVITY_NEW_TASK = 0x10000000
-                def __init__(self, action): self.action = action
+                def __init__(self, action): self.action, self.extras = action, {}
                 def setDataAndType(self, uri, mime): self.uri, self.mime = uri, mime
                 def addFlags(self, flags): self.flags = flags
-                def resolveActivity(self, manager): return handler[0]
+                def addCategory(self, value): self.category = value
+                def setType(self, mime): self.mime = mime
+                def putExtra(self, key, value): self.extras[key] = value
+                def resolveActivity(self, manager): raise AssertionError("package visibility preflight must not block launch")
             classes = {
                 "com.chaquo.python.Python": types.SimpleNamespace(getPlatform=lambda: types.SimpleNamespace(getApplication=lambda: app)),
                 "android.os.Environment": types.SimpleNamespace(getExternalStorageDirectory=lambda: types.SimpleNamespace(getCanonicalPath=lambda: str(root))),
@@ -65,21 +67,43 @@ class FolderOpenTests(unittest.TestCase):
                 "android.content.Intent": Intent,
             }
             with patch.dict(sys.modules, {"java": types.SimpleNamespace(jclass=lambda key: classes[key])}):
-                self.assertTrue(module.open_native_folder(folder)["opened"])
-                self.assertEqual(events[-1], "closed")
-                self.assertEqual(events[0][2], Intent.FLAG_ACTIVITY_NEW_TASK)
-                events.clear(); mime[0] = "image/png"
+                self.assertEqual(module.open_native_folder(folder), {"opened": True, "mode": "folder"})
+                self.assertEqual(events[-1].flags, Intent.FLAG_ACTIVITY_NEW_TASK)
+                self.assertIn("primary%3Aimages", events[-1].uri)
+                fail.add("view")
+                self.assertEqual(module.open_native_folder(folder), {"opened": True, "mode": "file_browser"})
+                self.assertIn("primary%3Aimages", events[-1].extras["android.provider.extra.INITIAL_URI"])
+                self.assertEqual(events[-1].mime, "image/*")
+                fail.add("open_document")
                 self.assertFalse(module.open_native_folder(folder)["opened"])
-                self.assertEqual(events, ["closed"])
-                events.clear(); mime[0] = module.DIRECTORY_MIME; handler[0] = None
-                self.assertFalse(module.open_native_folder(folder)["opened"])
-                self.assertEqual(events, ["closed"])
-                events.clear(); app.startActivity = lambda intent: (_ for _ in ()).throw(RuntimeError("private detail"))
-                handler[0] = object()
-                result = module.open_native_folder(folder)
-                self.assertFalse(result["opened"])
-                self.assertNotIn("private detail", str(result))
-                self.assertEqual(events, ["closed"])
+                self.assertNotIn("activity unavailable", str(module.open_native_folder(folder)))
+
+    def test_saved_image_location_hook_uses_validated_target_and_restores(self):
+        previous = lambda target: "desktop"
+        routes = types.ModuleType("app.backend.server.result_display_routes")
+        routes._open_location_target = previous
+        server = types.ModuleType("app.backend.server")
+        server.result_display_routes = routes
+        packages = {"app": types.ModuleType("app"), "app.backend": types.ModuleType("app.backend"),
+                    "app.backend.server": server, "app.backend.server.result_display_routes": routes}
+        with patch.dict(sys.modules, packages):
+            seen = []
+            indexer = types.SimpleNamespace(platform=object(), folder_for=lambda path: seen.append(path) or Path("/public/NAIA"))
+            with patch.object(module, "open_native_folder", return_value={"opened": True}) as native:
+                undo = module.install_location_hook(indexer)
+                self.assertEqual(routes._open_location_target(Path("/private/saved.png")), Path("/public/NAIA"))
+                self.assertEqual(seen, [Path("/private/saved.png")])
+                native.assert_called_once_with(Path("/public/NAIA"))
+                undo()
+                self.assertIs(routes._open_location_target, previous)
+            with patch.object(module, "open_native_folder", return_value={"opened": False}):
+                undo = module.install_location_hook(indexer)
+                with self.assertRaisesRegex(RuntimeError, "파일 앱"):
+                    routes._open_location_target(Path("/private/saved.png"))
+                undo()
+            undo = module.install_location_hook(indexer, enabled=lambda: False)
+            self.assertEqual(routes._open_location_target("ignored"), "desktop")
+            undo()
 
     def test_exact_upstream_patch_and_syntax(self):
         for name in ("resultHistory.mjs", "artistThumbTab.mjs"):

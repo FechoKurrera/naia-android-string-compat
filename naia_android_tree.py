@@ -16,6 +16,8 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile, SpooledTemporaryFile
+from urllib.parse import unquote, urlsplit
+from itertools import islice
 
 _EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 _LIMIT = 64 * 1024 * 1024
@@ -51,6 +53,29 @@ def _valid_uri(value):
     return isinstance(value, str) and 0 < len(value) <= 8192 and value.startswith("content://") and "/tree/" in value and "\0" not in value
 
 
+def _restricted_parts(parts):
+    lowered = tuple(str(part).casefold() for part in parts)
+    return any(lowered[i] == "android" and lowered[i + 1] in ("data", "obb")
+               for i in range(len(lowered) - 1))
+
+
+def _restricted_local_document(uri, ident=None):
+    """Document IDs are already decoded; decode the tree URI exactly once."""
+    parsed = urlsplit(uri)
+    if parsed.netloc != "com.android.externalstorage.documents":
+        return False
+    if ident is None:
+        segments = parsed.path.split("/")
+        try:
+            ident = unquote(segments[segments.index("tree") + 1])
+        except (ValueError, IndexError):
+            return True
+    if not isinstance(ident, str):
+        return True
+    _, separator, relative = ident.partition(":")
+    return bool(separator and _restricted_parts(relative.replace("\\", "/").split("/")))
+
+
 class AndroidTree:
     def __init__(self, state_root, platform=None):
         self._state_dir = Path(state_root)
@@ -61,6 +86,7 @@ class AndroidTree:
         self._selected = None
         self._request = 0
         self._cache = OrderedDict()
+        self._grants = {}
         self._platform = platform
         try:
             if platform is None:
@@ -86,9 +112,13 @@ class AndroidTree:
             self._state, self._detail = "error", _REVOKED
 
     def _record(self, uri, owned):
+        if not _valid_uri(uri) or _restricted_local_document(uri):
+            raise ValueError("다른 앱의 전용 폴더에는 접근할 수 없습니다.")
         doc, label = self._platform.descriptor(uri)
         if not doc or not _valid_uri(uri):
             raise ValueError(_READ)
+        if _restricted_local_document(uri, str(doc)):
+            raise ValueError("다른 앱의 전용 폴더에는 접근할 수 없습니다.")
         token = "android_tree_" + hashlib.sha256(uri.encode()).hexdigest()[:16]
         return (uri, str(doc), str(label or "지정한 폴더")[:256], token, owned)
 
@@ -176,6 +206,78 @@ class AndroidTree:
                     "picker_ready": self._ready, "selected": bool(s), "label": s[2] if s else "",
                     "root_id": s[3] if s else ""}
 
+    def _authorized_records(self):
+        """Reuse read grants the app already owns, including its save folder.
+
+        Enumeration never acquires/releases a permission or rewrites the user's
+        selected folder. Other providers are only included when explicitly
+        selected here; enumerating local grants cannot wake cloud providers.
+        """
+        if self._closed or self._platform is None:
+            return []
+        with self._lock:
+            selected = self._selected
+        uris = [selected[0]] if selected else []
+        getter = getattr(self._platform, "granted_trees", None)
+        if callable(getter):
+            try:
+                uris.extend(islice(getter(), 64))
+            except Exception:
+                pass
+        records = {}
+        for uri in dict.fromkeys(uris):
+            try:
+                if not _valid_uri(uri) or not self._platform.has_grant(uri):
+                    continue
+                record = selected if selected and selected[0] == uri else self._record(uri, False)
+                records[record[3]] = record
+            except Exception:
+                continue
+        with self._lock:
+            if not self._closed:
+                self._grants = records
+        return list(records.values())
+
+    def authorized_roots(self):
+        return [{"id": s[3], "label": s[2], "available": True, "source": "android_grant"}
+                for s in self._authorized_records()]
+
+    def covering_path(self, path):
+        """Map a local folder to a held grant; no raw URI leaves this module."""
+        try:
+            wanted = Path(path).resolve()
+            if _restricted_parts(wanted.parts):
+                return None
+            primary_getter = getattr(self._platform, "primary_root", None)
+            primary = Path(primary_getter() if callable(primary_getter) else "/storage/emulated/0").resolve()
+        except (OSError, ValueError, TypeError):
+            return None
+        matches = []
+        for record in self._authorized_records():
+            parsed = urlsplit(record[0])
+            if parsed.netloc != "com.android.externalstorage.documents":
+                continue
+            segments = parsed.path.split("/")
+            if len(segments) != 3 or segments[1] != "tree":
+                continue
+            ident = unquote(segments[2])
+            if not ident.startswith("primary:"):
+                continue
+            try:
+                granted = primary.joinpath(*_parts(ident[len("primary:"):])).resolve()
+                granted.relative_to(primary)
+                relative = wanted.relative_to(granted).as_posix()
+                matches.append((len(granted.parts), record, "" if relative == "." else relative))
+            except (ValueError, OSError):
+                continue
+        if not matches:
+            return None
+        _, record, relative = max(matches, key=lambda item: item[0])
+        return {"root_id": record[3], "relative": relative, "label": record[2]}
+
+    def validate_root(self, root_id):
+        self._snapshot(root_id)
+
     def choose(self):
         with self._lock:
             if self._closed:
@@ -196,10 +298,19 @@ class AndroidTree:
 
     def _snapshot(self, root_id):
         with self._lock:
-            s = self._selected
-            if self._closed or not s or (root_id is not None and root_id != s[3]):
-                raise ValueError("지정한 폴더가 바뀌었거나 사용할 수 없습니다. 폴더 목록을 다시 열어 주세요.")
-            return s
+            s = self._selected if root_id is None else self._grants.get(root_id)
+            if s is None and self._selected and self._selected[3] == root_id:
+                s = self._selected
+            closed = self._closed
+        if not closed and s is None and root_id is not None:
+            s = next((item for item in self._authorized_records() if item[3] == root_id), None)
+        try:
+            readable = not closed and s and self._platform.has_grant(s[0])
+        except Exception:
+            readable = False
+        if not readable:
+            raise ValueError("지정한 폴더가 바뀌었거나 사용할 수 없습니다. 폴더 목록을 다시 열어 주세요.")
+        return s
 
     def _children(self, s, parent, *, refresh=False):
         key = (s[0], parent)
@@ -217,6 +328,8 @@ class AndroidTree:
                     continue
                 ident = row.get("id")
                 if not isinstance(ident, str) or not ident or len(ident) > 8192:
+                    continue
+                if _restricted_local_document(s[0], ident):
                     continue
                 directory = bool(row.get("directory"))
                 if not directory and Path(name).suffix.lower() not in _EXTS:
@@ -457,6 +570,18 @@ class _AndroidPlatform:
         grants = self.resolver.getPersistedUriPermissions()
         return any(str(grants.get(i).getUri().toString()) == uri and grants.get(i).isReadPermission()
                    for i in range(int(grants.size())))
+
+    def granted_trees(self):
+        grants = self.resolver.getPersistedUriPermissions()
+        for index in range(min(64, int(grants.size()))):
+            grant = grants.get(index)
+            uri = grant.getUri()
+            if (grant.isReadPermission() and str(uri.getAuthority()) == "com.android.externalstorage.documents"
+                    and self.D.isTreeUri(uri)):
+                yield str(uri.toString())
+
+    def primary_root(self):
+        return str(self.J("android.os.Environment").getExternalStorageDirectory().getCanonicalPath())
 
     def remember(self, uri):
         parsed = self.Uri.parse(uri)

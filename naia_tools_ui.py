@@ -277,7 +277,7 @@ def _response_text(response):
     raise RuntimeError("다른 확장의 화면 응답을 안전하게 읽을 수 없습니다.")
 
 
-def install_ui(controller, folder_module, memory_module):
+def install_ui(controller, folder_module, memory_module, autocomplete_module=None):
     from fastapi.responses import Response
     from app.web import resolve_remote_web_dir
 
@@ -287,11 +287,15 @@ def install_ui(controller, folder_module, memory_module):
     index = root / "index.html"
     asset_root = root / "js"
     assets = {"features/resultHistory.mjs", "features/artistThumbTab.mjs"}
+    if autocomplete_module is not None:
+        assets.add("features/tagAssist.mjs")
 
     def adapt(asset, text):
         text = folder_module.patch_asset(asset, text)
         if asset == "features/artistThumbTab.mjs":
             text = memory_module.patch_artist_asset(text)
+        if autocomplete_module is not None:
+            text = autocomplete_module.patch_asset(asset, text)
         return text
 
     patch_index(_response_text(previous_file(index, "text/html")))

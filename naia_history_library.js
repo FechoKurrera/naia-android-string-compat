@@ -352,12 +352,12 @@
       mode = 'browse'; clearView();
       toolbar.append(button('보관함으로', () => loadGallery(page)));
       notify('');
-      content.append(element('h2', '사진 불러오기'), element('p', '안드로이드에서 사진 폴더를 한 번 선택하면 아래 목록에서 다시 열 수 있습니다.', 'naia-hl-path'), pickerButtons());
+      content.append(element('h2', '사진 불러오기'), element('p', '허용한 폴더는 아래에서 바로 열 수 있습니다. 새 폴더는 한 번만 선택해 허용하세요.', 'naia-hl-path'), pickerButtons());
       if (picker?.state === 'picking' || picker?.state === 'waiting_activity') content.append(button('폴더 선택 상태 확인', () => chooseTree(false)));
       const list = element('div', null, 'naia-hl-roots'); content.append(list);
       for (const root of roots) {
         const target = button('', () => browse(root, '', 1)); target.className = 'naia-hl-root';
-        target.append(element('span', root.label || '폴더'), element('small', root.available === false ? '현재 앱에서 접근할 수 없음' : '열기'));
+        target.append(element('span', root.label || '폴더'), element('small', root.available === false ? '현재 앱에서 접근할 수 없음' : root.source === 'android_grant' ? '허용한 폴더 열기' : '열기'));
         target.disabled = root.available === false; list.append(target);
       }
       if (!roots.some(root => root.available !== false)) content.append(element('p', '아직 열 수 있는 폴더가 없습니다. 위에서 폴더나 사진을 선택하세요.', 'naia-hl-empty'));
@@ -377,16 +377,17 @@
       if (!dialog) return;
       mode = 'source-preview'; const version = clearView();
       toolbar.append(button('사진 선택으로', () => browse(root, relative, wanted, picked, recursive)));
-      const insert = button('', () => startImport(root, relative, {files: [...picked]}), true); toolbar.append(insert);
+      const single = button('이 사진 불러오기', () => startImport(root, relative, {files: [file.relative]}), true);
+      const insert = button('', () => startImport(root, relative, {files: [...picked]})); toolbar.append(single, insert);
       const media = element('div', null, 'naia-hl-preview-media'), img = element('img');
       img.alt = String(file.name || '사진'); img.decoding = 'async'; media.append(img);
       const label = element('label', null, 'naia-hl-check'), check = element('input'); check.type = 'checkbox'; check.checked = picked.has(file.relative);
       check.setAttribute('aria-label', `${file.name || '사진'} 불러오기 선택`);
-      const update = () => { insert.textContent = `선택한 사진 불러오기 (${picked.size})`; insert.disabled = !picked.size || importing || running() || deleting; };
+      const update = () => { insert.textContent = `선택한 사진 불러오기 (${picked.size})`; insert.disabled = !picked.size || importing || running() || deleting; single.disabled = importing || running() || deleting; };
       updateBrowseActions = update;
       check.addEventListener('change', () => { check.checked ? picked.add(file.relative) : picked.delete(file.relative); update(); });
       label.append(check, element('span', file.name || '사진'));
-      content.append(media, label, element('p', '미리보기만으로는 사진이 복사되지 않습니다. 체크한 뒤 불러오기를 눌러 주세요.', 'naia-hl-source-note'));
+      content.append(media, label, element('p', '이 사진을 바로 불러오거나 여러 사진을 체크해 함께 불러오세요. 생성 정보가 없는 사진도 불러올 수 있습니다.', 'naia-hl-source-note'));
       void showSourceAsset(img, root, file.relative, 'preview', version, media); update();
     }
     async function browse(root, relative, wanted = 1, picked = new Set(), recursive = false) {
@@ -397,6 +398,13 @@
       try {
         const data = await call('browse', {root_id: root.id, relative, page: wanted});
         if (!current(version)) return;
+        if (typeof data.root_id === 'string' && data.root_id !== root.id) {
+          // The backend can resolve a raw shared path through a held SAF grant.
+          // Every subsequent operation must keep that same root and relative
+          // path; mixing them recreates the Android permission/empty-list bug.
+          root = {id: data.root_id, label: data.root_label || root.label, source: data.source};
+          picked = new Set();
+        }
         const actual = typeof data.relative === 'string' ? data.relative : relative;
         content.replaceChildren(); content.append(element('h2', root.label || '폴더'), element('p', actual ? `${root.label || '폴더'} / ${actual}` : '폴더의 첫 화면', 'naia-hl-path'));
         const up = button('위로', () => data.parent == null ? showRoots() : browse(root, data.parent, 1)); content.append(up);

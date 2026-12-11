@@ -4,6 +4,7 @@
 :root{color-scheme:dark;font:15px system-ui,sans-serif;background:#111827;color:#eef2f7}*{box-sizing:border-box}body{margin:0;padding:20px;max-width:600px;margin-inline:auto}h1{font-size:24px;margin:0 0 12px}h2{font-size:17px;margin:0 0 14px}p{color:#bac6d8;font-size:13px;line-height:1.6}.card{padding:18px;border:1px solid #39465a;border-radius:12px;margin:18px 0;background:#192334}.row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:13px 0}.row label{line-height:1.5}input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:#a7d9c8}button,select,input{font:inherit}button,select{min-height:44px;border:1px solid #607089;border-radius:8px;background:#26364e;color:#fff;padding:9px 13px}button{cursor:pointer}button:disabled,input:disabled,select:disabled{opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #b4ead5;outline-offset:3px}.actions{display:flex;gap:10px;flex-wrap:wrap}input[type=file]{max-width:100%;font-size:13px;min-height:44px}#notice{min-height:25px;overflow-wrap:anywhere;white-space:pre-line}.error{color:#ffc0b7}a{color:#b7ddff;overflow-wrap:anywhere}#memoryState,#bridgeState{white-space:pre-line;overflow-wrap:anywhere;font-size:13px;line-height:1.6}[hidden]{display:none!important}
 </style></head><body>
 <h1>Android 도구 · 플러그인</h1><p id="activation">상태를 확인하는 중…</p>
+<p id="mediaState" role="status"></p>
 <section class="card"><h2>작가 썸네일 메모리</h2>
 <div class="row"><label for="low_memory">저메모리 모드</label><input id="low_memory" type="checkbox"></div>
 <p>필요한 썸네일만 읽습니다. 처음에는 목록 준비 시간이 필요하며 완료되면 자동으로 표시됩니다. 끄면 기존 로딩 방식으로 돌아갑니다.</p>
@@ -68,6 +69,8 @@ function paint(){
  $('cache_mb').value=String(settings.cache_mb||32);$('cache_mb').disabled=disabled;
  $('openRelay').disabled=disabled;$('pairFile').disabled=disabled;$('disconnect').disabled=disabled||!current.paired;
  $('activation').textContent=!current.extension_active?'Settings → Extension에서 Android 도구를 활성화하세요.':!current.armed?'확장의 Activate This Script 스위치를 켜 주세요.':'Android 도구가 활성화되어 있습니다.';
+ const media=current.media||{};
+ $('mediaState').textContent=media.detail||(!current.armed?'':media.pending?`저장한 사진 ${media.pending}장 갤러리 등록 중…`:media.state==='ready'?'저장한 사진을 Android 사진 목록에 등록합니다. 앱 전용 경로의 이미지는 Pictures/NAIA에도 저장됩니다.':'');
  const memory=current.memory||{};const labels={queued:'대기',indexing:'목록 준비 중',ready:'준비 완료',error:'오류'};
  $('memoryState').textContent=(memory.packs||[]).map(p=>`${p.mode||'썸네일'} · ${labels[p.state]||p.state||''}${p.state==='indexing'?' '+Math.round(Number(p.percent)||0)+'%':''}${p.error?'\n'+p.error:''}`).join('\n')||(settings.low_memory?'필요한 썸네일을 열면 목록을 준비합니다.':'기존 로딩 방식을 사용합니다.');
  const b=current.bridge||{};const states={connected:'연결됨',connecting:'연결 중',disabled:'연결 꺼짐',stopped:'연결 꺼짐',waiting:'연결 대기',error:'연결 확인 필요'};

@@ -268,7 +268,12 @@ class HistoryLibrary:
             roots.append({"id": root_id, "label": label, "available": available})
         picker = self._picker_state() if picker is None else picker
         root_id = picker.get("root_id")
-        if picker.get("selected") and isinstance(root_id, str) and _TREE_ID.fullmatch(root_id):
+        granted = getattr(self._tree, "authorized_roots", None)
+        if callable(granted):
+            held = granted()
+            held_ids = {item["id"] for item in held}
+            roots = held + [item for item in roots if item["id"] not in held_ids]
+        elif picker.get("selected") and isinstance(root_id, str) and _TREE_ID.fullmatch(root_id):
             roots.insert(0, {"id": root_id, "label": picker.get("label") or "선택한 폴더", "available": True})
         return {"roots": roots, "total": self._total(), "job": self._job_snapshot(), "picker": picker}
 
@@ -296,6 +301,16 @@ class HistoryLibrary:
         per_page = _number(data.get("per_page"), 60, 100)
         if isinstance(root, str):
             return self._tree.browse("/".join(parts), page=page, per_page=per_page, root_id=root)
+        # A raw shared-storage directory can be readable yet silently omit
+        # photos under scoped storage. Prefer an existing document grant before
+        # listing, not only after PermissionError/empty results. The UI adopts
+        # this root for preview, pagination and imports, keeping one capability.
+        covering = getattr(self._tree, "covering_path", None)
+        granted = covering(root.joinpath(*parts)) if callable(covering) else None
+        if granted:
+            result = self._tree.browse(granted["relative"], page=page, per_page=per_page,
+                                       root_id=granted["root_id"])
+            return {**result, "root_label": granted["label"], "source": "android_grant"}
         descriptor = self._open_directory(root, parts)
         total = unreadable = unsupported = 0
 
@@ -367,8 +382,8 @@ class HistoryLibrary:
             warnings.append(f"권한 또는 파일 상태 때문에 {unreadable}개 항목을 읽지 못했습니다.")
         if unsupported:
             warnings.append(f"PNG, JPEG, WebP 이외의 사진 {unsupported}개는 표시하지 않았습니다.")
-        if root_id == "shared" and not any(kind == 1 for kind, *_ in selected):
-            warnings.append("내장 저장공간에서는 Android가 일부 사진을 앱에 표시하지 않을 수 있습니다. 사진이 있는 폴더를 시스템 선택창에서 열어 주세요.")
+        if root_id == "shared":
+            warnings.append("Android 접근 권한 때문에 이 목록에 일부 사진이 빠질 수 있습니다. 폴더를 한 번 허용하면 앱 안에서 전체 목록을 다시 볼 수 있습니다.")
         return {"root_id": root_id, "relative": "/".join(parts), "warning": " ".join(warnings),
                 "parent": "/".join(parts[:-1]) if parts else None,
                 "dirs": [item for kind, _, _, item in selected if kind == 0],
@@ -419,9 +434,13 @@ class HistoryLibrary:
         if not isinstance(whole, bool) or not isinstance(recursive, bool):
             raise ValueError("폴더 선택이 올바르지 않습니다.")
         if isinstance(root, str):
-            status = self._picker_state()
-            if not status.get("selected") or status.get("root_id") != root:
-                raise ValueError("선택한 폴더의 권한이 바뀌었습니다. 폴더 목록을 다시 열어 주세요.")
+            validator = getattr(self._tree, "validate_root", None)
+            if callable(validator):
+                validator(root)
+            else:
+                status = self._picker_state()
+                if not status.get("selected") or status.get("root_id") != root:
+                    raise ValueError("선택한 폴더의 권한이 바뀌었습니다. 폴더 목록을 다시 열어 주세요.")
         else:
             descriptor = self._open_directory(root, parts)
             os.close(descriptor)

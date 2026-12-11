@@ -24,7 +24,7 @@ class ModuleLoaderTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.extension = self.root / "extension"
-        shutil.copytree(ROOT, self.extension, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
+        shutil.copytree(ROOT, self.extension, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc", ".git"))
         self.original_modules = {name: value for name, value in sys.modules.items()
                                  if name.startswith(PREFIX) or name == LEGACY or name.startswith(LEGACY + ".")}
         for name in self.original_modules:
@@ -124,11 +124,12 @@ class ModuleLoaderTests(unittest.TestCase):
 
     def test_fresh_entry_retry_closes_previous_owner_without_changing_pairing_or_settings(self):
         files = {
-            "naia_folder_open.py": "def open_native_folder(path): return {'opened':False}\n",
+            "naia_folder_open.py": "def open_native_folder(path): return {'opened':False}\ndef install_location_hook(*args): return lambda:None\n",
             "naia_artist_memory.py": "from types import SimpleNamespace\ndef install(settings_getter, state_root=None):\n return SimpleNamespace(attach=lambda x:None, close=lambda:None)\n",
             "naia_screen_service.py": "class ScreenService:\n def close(self): pass\n def status(self): return {'ready':False}\n",
             "naia_device_bridge.py": "class DeviceBridge:\n def __init__(self,ctx,settings_getter,*,state_root=None,allowed_origins=None,screen_service=None):\n  self.app=ctx._app_context\n  self.app.events.append('construct')\n def start(self): self.app.events.append('start')\n def close(self): self.app.events.append('close')\n",
-            "naia_tools_ui.py": "def install_ui(controller,folder,memory):\n return lambda: controller.ctx._app_context.events.append('ui-close')\n",
+            "naia_tools_ui.py": "def install_ui(controller,folder,memory,autocomplete):\n return lambda: controller.ctx._app_context.events.append('ui-close')\n",
+            "naia_media_store.py": "from types import SimpleNamespace\ndef install(*args,**kwargs): return SimpleNamespace(close=lambda:None,status=lambda:{})\n",
             "naia_comic_compat.py": "from types import SimpleNamespace\ndef install(ctx): return SimpleNamespace(close=lambda:None,status=lambda:{})\n",
             "naia_prompt_server.py": "class PromptServer:\n def __init__(self,*args): pass\n def close(self): pass\n def status(self): return {'state':'not_installed'}\n",
             "naia_history_library.py": "class HistoryLibrary:\n def __init__(self,*args): pass\n def close(self): pass\n",

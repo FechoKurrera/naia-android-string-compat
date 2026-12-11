@@ -152,8 +152,11 @@ class ToolsUITests(unittest.TestCase):
         app_web = types.ModuleType("app.web"); app_web.resolve_remote_web_dir = lambda root: web_root
         folder = types.SimpleNamespace(patch_asset=lambda path, text: text+"\n// folder-adapter")
         memory = types.SimpleNamespace(patch_artist_asset=lambda text: text+"\n// memory-adapter")
+        ac_spec = importlib.util.spec_from_file_location("ui_autocomplete_test", ROOT / "naia_autocomplete.py")
+        autocomplete = importlib.util.module_from_spec(ac_spec)
+        ac_spec.loader.exec_module(autocomplete)
         with patch.dict(sys.modules, {"app.web": app_web, "app.backend.server.web_shell_routes": routes}):
-            handle = ui.install_ui(Controller(), folder, memory)
+            handle = ui.install_ui(Controller(), folder, memory, autocomplete)
             try:
                 response = routes._web_file(web_root / "index.html", "text/html")
                 self.assertIn(b"earlier-extension", response.body)
@@ -161,6 +164,12 @@ class ToolsUITests(unittest.TestCase):
                 self.assertNotIn("etag", response.headers)
                 response = routes._web_asset(web_root / "js", "features/artistThumbTab.mjs", default_media_type="text/javascript")
                 self.assertIn(b"folder-adapter", response.body); self.assertIn(b"memory-adapter", response.body)
+                source = web_root / "js/features/tagAssist.mjs"
+                original = source.read_bytes()
+                response = routes._web_asset(web_root / "js", "features/tagAssist.mjs", default_media_type="text/javascript")
+                self.assertIn(b"naia-android-autocomplete-v1", response.body)
+                self.assertEqual(response.headers["cache-control"], "no-store")
+                self.assertEqual(source.read_bytes(), original)
                 later = lambda *args, **kwargs: None
                 routes._web_file = later
             finally:

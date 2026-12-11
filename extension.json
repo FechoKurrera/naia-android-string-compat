@@ -1,8 +1,8 @@
 {
   "id": "naia_zz_android_tools_v1",
-  "name": "NAIA Android 도구 0.2.9",
-  "version": "0.2.9",
+  "name": "NAIA Android 도구 0.2.10",
+  "version": "0.2.10",
   "naia_ext_api": 1,
   "entry": "main.py",
-  "description": "Android에서 허용한 폴더 탐색, 기기 사진 선택·불러오기, 보관함 비교와 선택 삭제. 작가 썸네일 저메모리 모드, ChatGPT 화면 연결, Comic Maker 실행부 도구. NAIA v2.0.48 전용."
+  "description": "저장 이미지의 Android 갤러리 등록, 파일 위치 열기, 허용한 사진 폴더 불러오기, 한글·터치 자동완성 수정. 기존 작가 썸네일·ChatGPT 연결·Comic Maker 기능 유지. NAIA v2.0.48 전용."
 }

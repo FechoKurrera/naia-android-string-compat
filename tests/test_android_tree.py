@@ -44,6 +44,9 @@ class Documents:
     def has_grant(self, uri):
         return uri in self.grants
 
+    def granted_trees(self):
+        return sorted(self.grants)
+
     def remember(self, uri):
         self.grants.add(uri)
 
@@ -113,6 +116,92 @@ class TreeGrantTests(unittest.TestCase):
         with self.tree.open_file("Nested/B.webp", root_id=rid) as stream:
             self.assertEqual(stream.read(), b"b")
         self.assertEqual(self.platform.opened, [(A, "b")])
+
+    def test_existing_app_grant_is_browsable_without_picker_or_saved_selection(self):
+        self.platform.grants.add(A)  # previously granted by the app's save UI
+        roots = self.tree.authorized_roots()
+        self.assertEqual(len(roots), 1)
+        self.assertEqual(roots[0]["label"], "Album")
+        self.assertFalse(self.tree.status()["selected"])
+        self.assertEqual(self.platform.launches, 0)
+        root = roots[0]["id"]
+        self.assertEqual(self.tree.browse(root_id=root)["total"], 3)
+        with self.tree.open_file("A.PNG", root_id=root) as stream:
+            self.assertEqual(stream.read(), b"a")
+        self.assertFalse((self.storage / "android-tree-selection.json").exists())
+        self.tree.close()
+        self.assertIn(A, self.platform.grants)  # never release somebody else's grant
+
+    def test_existing_grant_revocation_is_checked_even_with_cached_listing(self):
+        self.platform.grants.add(A)
+        root = self.tree.authorized_roots()[0]["id"]
+        self.tree.browse(root_id=root)
+        self.platform.grants.remove(A)
+        with self.assertRaises(ValueError):
+            self.tree.validate_root(root)
+        with self.assertRaises(ValueError):
+            with self.tree.open_file("A.PNG", root_id=root):
+                pass
+        self.assertEqual(self.tree.authorized_roots(), [])
+
+    def test_covering_path_uses_local_grant_boundary_and_returns_no_uri(self):
+        self.platform.grants.add(A)
+        self.platform.primary_root = lambda: str(self.storage)
+        root = self.tree.authorized_roots()[0]["id"]
+        result = self.tree.covering_path(self.storage / "Album" / "Nested")
+        self.assertEqual(result, {"root_id": root, "relative": "Nested", "label": "Album"})
+        self.assertIsNone(self.tree.covering_path(self.storage / "Album-not-granted"))
+        self.assertIsNone(self.tree.covering_path(self.storage.parent))
+        self.assertNotIn("content:", str(result))
+
+    def test_restricted_existing_tree_grants_are_excluded_before_descriptor_read(self):
+        restricted = [
+            "content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fdata",
+            "content://com.android.externalstorage.documents/tree/primary%3AAndroid%2Fobb%2Fother.app",
+            "content://com.android.externalstorage.documents/tree/primary%3A%41ndroid%2F%64ata",
+        ]
+        self.platform.grants.update([A, *restricted])
+        descriptor = self.platform.descriptor
+        reads = []
+        def checked(uri):
+            reads.append(uri)
+            return descriptor(uri)
+        self.platform.descriptor = checked
+        roots = self.tree.authorized_roots()
+        self.assertEqual([item["label"] for item in roots], ["Album"])
+        self.assertEqual(reads, [A])
+        self.assertEqual(self.platform.grants, {A, *restricted})  # no unrelated revocation
+
+    def test_android_parent_grant_omits_private_subtrees_but_keeps_media(self):
+        parent = "content://com.android.externalstorage.documents/tree/primary%3AAndroid"
+        self.platform.grants.add(parent)
+        self.platform.descriptor = lambda uri: ("primary:Android", "Android")
+        self.platform.children_map[parent, "primary:Android"] = [
+            row("primary:Android/data", "data", True),
+            row("primary:Android/obb", "obb", True),
+            row("primary:Android/media", "media", True),
+        ]
+        self.platform.children_map[parent, "primary:Android/media"] = [row("primary:Android/media/photo.png", "photo.png")]
+        root = self.tree.authorized_roots()[0]["id"]
+        self.assertEqual([item["name"] for item in self.tree.browse(root_id=root)["dirs"]], ["media"])
+        self.assertEqual(list(self.tree.walk("", True, root_id=root)), ["media/photo.png"])
+        for path in ("data/secret.png", "obb/secret.png"):
+            with self.assertRaises(ValueError):
+                with self.tree.open_file(path, root_id=root):
+                    pass
+        self.assertFalse(self.platform.opened)
+        self.assertFalse(any(ident.endswith(("/data", "/obb")) for _, ident in self.platform.browsed))
+
+    def test_covering_grant_cannot_map_an_android_private_absolute_path(self):
+        parent = "content://com.android.externalstorage.documents/tree/primary%3AAndroid"
+        self.platform.grants.add(parent)
+        self.platform.descriptor = lambda uri: ("primary:Android", "Android")
+        self.platform.primary_root = lambda: str(self.storage)
+        self.assertIsNotNone(self.tree.covering_path(self.storage / "Android" / "media"))
+        for leaf in ("data", "obb"):
+            self.assertIsNone(self.tree.covering_path(self.storage / "Android" / leaf / "other.app"))
+        self.assertFalse(module._restricted_local_document(
+            "content://com.android.externalstorage.documents/tree/primary%3AAlbum%2FAndroid%252Fdata"))
 
     def test_reselection_cannot_redirect_a_stale_request_to_same_filename(self):
         first, second = self.choose(), self.choose(B)

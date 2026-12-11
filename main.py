@@ -21,7 +21,8 @@ _PACKAGE_PREFIX = "_naia_android_tools_runtime_"
 _CONTROLLER_ATTRIBUTE = "_naia_android_tools_controller"
 _MODULE_NAMES = ("naia_folder_open", "naia_artist_memory", "naia_device_bridge",
                  "naia_tools_ui", "naia_screen_service", "naia_comic_compat", "naia_prompt_server",
-                 "naia_history_library", "naia_android_tree", "naia_local_photo_picker")
+                 "naia_history_library", "naia_android_tree", "naia_local_photo_picker",
+                 "naia_autocomplete", "naia_media_store")
 _RUNTIME_FILES = ("main.py", *(name + ".py" for name in _MODULE_NAMES),
                   "android_tools_panel.html", "naia_screen_agent.js", "naia_history_library.js",
                   "vendor/html2canvas-1.4.1.min.js", "promptserver-source-manifest.json")
@@ -168,6 +169,7 @@ class Controller:
         self._lock, self._closed, self._cleanup = threading.RLock(), False, []
         self.memory, self.bridge, self.screen, self._pair = None, None, None, None
         self.comic, self.prompt_server, self.history_library = None, None, None
+        self.media = None
         self._history_factory = None
         self._photo_picker_factory, self._photo_picker = None, None
         try:
@@ -215,6 +217,7 @@ class Controller:
         result["screen"] = self.screen.status() if self.screen else {"ready": False}
         result["comic"] = self.comic.status() if self.comic else {"state": "unavailable"}
         result["prompt_server"] = self.prompt_server.status() if self.prompt_server else {"state": "unavailable"}
+        result["media"] = self.media.status() if self.media else {"state": "unavailable"}
         return result
 
     def prepare_prompt_server(self):
@@ -296,7 +299,7 @@ class Controller:
              "help": "원작자 GitHub에서 검증된 실행 파일을 받아 이 기기 안에서 시작합니다. 생성은 실행하지 않습니다."},
             {"key": "comic_status", "type": "action", "label": "Comic Maker 연결 상태 확인",
              "help": message},
-        ], title="Android 도구 0.2.9", on_action=self.panel_action)
+        ], title="Android 도구 0.2.10", on_action=self.panel_action)
 
     def panel_action(self, key):
         if key == "help":
@@ -378,6 +381,11 @@ class Controller:
         app = self.ctx._app_context
         if target == "save":
             path = app._save_service().current_save_directory()
+            if self.media is not None:
+                try:
+                    path = self.media.folder_for(path)
+                except ValueError as error:
+                    return {"opened": False, "reason": "private_directory", "message": str(error)}
         elif target == "artist":
             from app.backend.server.artist_thumbnail_routes import artist_thumbnail_service
             path = artist_thumbnail_service(app).mode_data_root
@@ -421,6 +429,8 @@ class Controller:
                 cleanup()
             except Exception:
                 pass
+        if self.media:
+            self.media.close()
         if self.memory:
             self.memory.close()
         app = self.ctx._app_context
@@ -436,7 +446,7 @@ def register(ctx):
     _controller = None
     package = _runtime_package()
     (folder, memory, bridge, ui, screen, comic, prompt_server, history_library,
-     android_tree, local_picker) = [_module(n, package) for n in _MODULE_NAMES]
+     android_tree, local_picker, autocomplete, media) = [_module(n, package) for n in _MODULE_NAMES]
     if "screen_service" not in inspect.signature(bridge.DeviceBridge).parameters:
         raise RuntimeError("Android 도구의 실행 파일 버전이 일치하지 않습니다. 복구 업데이트가 필요합니다.")
     controller = Controller(ctx, _private_directory(ctx), folder)
@@ -444,6 +454,8 @@ def register(ctx):
         controller._history_factory = lambda: history_library.HistoryLibrary(
             ctx._app_context, controller.state_root, tree_factory=android_tree.AndroidTree)
         controller._photo_picker_factory = local_picker.LocalPhotoPicker
+        controller.media = media.install(ctx._app_context, controller.state_root, enabled=controller.active)
+        controller._cleanup.append(folder.install_location_hook(controller.media, controller.active))
         controller.comic = comic.install(ctx)
         controller.prompt_server = prompt_server.PromptServer(controller.state_root, controller._comic_token)
         if controller.settings()["comic_server_enabled"]:
@@ -455,7 +467,7 @@ def register(ctx):
         controller.screen = screen.ScreenService()
         controller.bridge = bridge.DeviceBridge(ctx, controller.bridge_settings,
             state_root=controller.state_root, allowed_origins={RELAY_URL}, screen_service=controller.screen)
-        handle = ui.install_ui(controller, folder, memory)
+        handle = ui.install_ui(controller, folder, memory, autocomplete)
         controller._cleanup.append(handle if callable(handle) else handle.close)
         controller.register_panel()
         controller.bridge.start()
