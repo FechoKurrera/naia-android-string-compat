@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import sys
 import unittest
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 try:
     from playwright.sync_api import sync_playwright
@@ -35,6 +35,7 @@ class StudioFlow(unittest.TestCase):
             scripts = re.findall(r'<script>(.*?)</script>', ui._injection('http://localhost:1234/'), re.S)
             editor = next(s for s in scripts if 'function installStudio' in s)
             popup = ui._patch_dictionary((WEB/'js/features/tagSearchPopup.mjs').read_text())
+            selects = (WEB/'js/features/customSelects.mjs').read_text()
             self.assertIn('win.__naiaStudioSearch', popup)
             self.assertEqual(ui._patch_dictionary(popup), popup)
             browser = pl.chromium.launch(executable_path=binary)
@@ -45,9 +46,16 @@ class StudioFlow(unittest.TestCase):
                 if path == '/':
                     route.fulfill(body=shell, content_type='text/html; charset=utf-8')
                 elif path == '/api/artist-thumb/state':
-                    route.fulfill(json={'modes':[{'key':'a','name':'A','exists':True}], 'filters':[], 'favorites':[]})
+                    route.fulfill(json={'modes':[
+                        {'key':'NAID5-ALL','label':'NAID5 ALL','exists':True,'virtual':True},
+                        {'key':'NAID5-6333-165','exists':True},
+                        {'key':'NAID5-164-84','exists':True},
+                        {'key':'NAID5-49-WIP','exists':False}
+                    ], 'filters':[], 'favorites':[]})
                 elif path == '/api/artist-thumb/list':
-                    route.fulfill(json={'items':[{'artist':'sample'+str(i)} for i in range(12)],
+                    mode = parse_qs(urlparse(route.request.url).query).get('mode',[''])[0]
+                    label = {'NAID5-164-84':'sample','NAID5-ALL':'all'}.get(mode,'initial')
+                    route.fulfill(json={'items':[{'artist':label+str(i)} for i in range(12)],
                                         'page':0,'total':12,'total_pages':1})
                 else:
                     if '/api/' in path:
@@ -68,10 +76,18 @@ class StudioFlow(unittest.TestCase):
                     document.addEventListener('keydown',e=>{if(e.ctrlKey && e.key==='Enter')shortcut++});
                 }""")
                 page.add_script_tag(content=popup.replace("export function","function"))
+                page.add_script_tag(content=selects.replace("export function","function"))
+                page.evaluate("""() => {
+                    window.dropdowns = createCustomSelectController({document,window});
+                    dropdowns.start();
+                }""")
                 page.add_script_tag(content=editor)
                 page.evaluate("""() => {
                   window.tagPopup=createTagSearchPopup({document});
-                  document.querySelector('#tagSearchBtn').onclick=()=>tagPopup.open();
+                  document.querySelector('#tagSearchBtn').onclick=async()=>{
+                    await Promise.resolve();
+                    if(tagPopup.isOpen()) tagPopup.close(); else tagPopup.open();
+                  };
                   document.querySelector('#naiaStudioEntry [data-ui=artist]').click();
                 }""")
                 def tap(selector):
@@ -87,9 +103,43 @@ class StudioFlow(unittest.TestCase):
                 def value():
                     return page.locator('#promptEdit').input_value()
 
+                page.locator('.ns-art [data-act=pick]').first.wait_for()
+                act('packs')
+                self.assertEqual(page.locator('.packRow').count(),4)
+                self.assertEqual(page.locator('[data-pack="NAID5-49-WIP"]').count(),0)
+                snap('packs')
+                tap('[data-pack="NAID5-ALL"]')
+                page.locator('.ns-art .caption',has_text='all0').wait_for()
+                act('packs')
+                tap('[data-pack="NAID5-164-84"]')
+                page.locator('.ns-art .caption',has_text='sample0').wait_for()
                 act('pick')
                 snap('artists')
+                page.evaluate("""() => {
+                    window.gallery=document.querySelector('.ns-art .gallery');
+                    gallery.scrollTop=110;
+                    window.galleryPos=gallery.scrollTop;
+                }""")
+                for close in ('x','escape','cancel'):
+                    tab('dict')
+                    sheet = page.locator('#naiaStudio[open] .ns-dict-layer[open] .ns-dictionary')
+                    sheet.wait_for()
+                    if close == 'x':
+                        snap('dictionary')
+                        tap('.ns-dict-layer .tagsearch-x')
+                    elif close == 'escape':
+                        page.locator('.tagsearch-input').press('Escape')
+                    else:
+                        page.locator('.ns-dict-layer .tagsearch-x').focus()
+                        page.keyboard.press('Escape')
+                    sheet.wait_for(state='detached')
+                    self.assertTrue(page.evaluate("""() => naiaStudio.open && !tagPopup.isOpen() &&
+                        gallery === document.querySelector('.ns-art .gallery') && gallery.scrollTop===galleryPos &&
+                        !!gallery.querySelector('[data-act=pick][aria-pressed=true]')"""))
+                self.assertEqual(page.locator('#naiaStudio .custom-select').count(),0)
                 tab('base')
+                page.evaluate('dropdowns.scan()')
+                self.assertEqual(page.locator('#naiaStudio .custom-select').count(),0)
                 act('pick:year:2025')
                 act('bshuffle')
                 snap('base')
@@ -119,16 +169,21 @@ class StudioFlow(unittest.TestCase):
                 self.assertTrue(value().endswith(', glasses'))
                 tap('[data-exit]')
                 tab('dict')
+                page.locator('.ns-dict-layer[open] .tagsearch-input').wait_for()
                 page.evaluate("""tagPopup.onResult({tab:'all',query:'스탠딩',results:[]})""")
                 content = page.locator('.tagsearch-desc-tag').inner_text()
                 self.assertEqual(content,'visual novel sprite')
                 tap('.ns-save-tag')
                 self.assertTrue(page.evaluate("""JSON.parse(localStorage.getItem('naia.android.prompts.v1:base-v1'))
                     .words.some(w=>w.tag==='visual novel sprite')"""))
-                page.evaluate("""() => {
-                  tagPopup.close();
-                  document.querySelector('button[data-right-tab="artists"]').click();
-                }""")
+                tap('.ns-dict-layer .tagsearch-x')
+                self.assertTrue(page.locator('#naiaStudio[open] .ns-base').is_visible())
+                tab('close')
+                page.evaluate("document.querySelector('#tagSearchBtn').click()")
+                page.locator('body > .ns-dictionary').wait_for()
+                self.assertEqual(page.locator('.ns-save-tag').count(),1)
+                tap('body > .ns-dictionary .tagsearch-x')
+                page.evaluate("document.querySelector('button[data-right-tab=artists]').click()")
                 tab('legacy')
                 self.assertEqual(page.evaluate('legacy'),1)
                 self.assertEqual(page.evaluate('inputs'),1)

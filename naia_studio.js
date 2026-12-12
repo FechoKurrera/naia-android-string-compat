@@ -20,7 +20,7 @@
 
   function toast(text) {
     clearTimeout(tipTimer);
-    (composer.open ? composer : root.open ? root : doc.body).append(tip);
+    (root.querySelector('.ns-dict-layer[open]') || (composer.open ? composer : root.open ? root : doc.body)).append(tip);
     tip.hidden = false;
     tip.textContent = text;
     tipTimer = setTimeout(() => {tip.hidden = true}, 2700);
@@ -241,14 +241,14 @@
     panel.replaceChildren();
   }
   function dismiss() {
+    dictionary.closeOverlay();
     if (composer.open) composer.close();
     if (root.open) root.close();
     unmount();
   }
   function tab(name) {
     if (name === 'dict') {
-      dismiss();
-      dictionary.open();
+      dictionary.open(root);
       return;
     }
     if (name === 'legacy') {
@@ -304,7 +304,7 @@
     e.stopImmediatePropagation();
   }, true);
   root.addEventListener('keydown', e => e.stopPropagation());
-  root.addEventListener('close', () => {if (!root.open) unmount()});
+  root.addEventListener('close', () => {if (!root.open) {dictionary.closeOverlay();unmount()}});
   root.querySelector('.ns-bar').addEventListener('click', e => {
     const control = e.target.closest('button[data-ui]');
     if (control) tab(control.dataset.ui);

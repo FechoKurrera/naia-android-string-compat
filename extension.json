@@ -1,7 +1,7 @@
 {
   "id": "naia_zz_android_tools_v1",
-  "name": "NAIA Android 도구 0.2.11",
-  "version": "0.2.11",
+  "name": "NAIA Android 도구 0.2.12",
+  "version": "0.2.12",
   "naia_ext_api": 1,
   "entry": "main.py",
   "description": "아티스트 믹스, V5 기본 프롬프트, 내 단어와 개인 사전. 기존 저장·보관함·자동완성·ChatGPT 연결·Comic Maker 유지. NAIA v2.0.48 전용."

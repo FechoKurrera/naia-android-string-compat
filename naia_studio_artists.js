@@ -29,6 +29,13 @@
 .ns-art .top{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .ns-art input[type=search]{width:0;flex:1;font-size:16px;padding:8px 12px}
 .ns-art .top select{font-size:13px;width:100%;flex:1}
+.ns-art .top .packPicker{display:flex;justify-content:space-between;align-items:center;gap:4px;flex:2;min-width:0;min-height:44px;font-size:13px}
+.ns-art .packPicker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ns-art .packPicker::after{content:'▾';color:var(--ring)}
+.ns-art .popup .packRow{display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:46px;padding:9px 12px;gap:8px;overflow-wrap:anywhere}
+.ns-art .packRow[aria-pressed=true]{background:var(--tint);border-color:var(--ring);color:var(--ring);font-weight:600}
+.ns-art .packRow[aria-pressed=true]::after{content:'✓'}
+.ns-art .popup .packSection{font-size:13px;color:var(--sub);font-weight:600}
 .ns-art .tool{flex:0 0 40px;font-size:17px;padding:4px}
 .ns-art .menu{display:flex;gap:6px;margin:0 0 12px}
 .ns-art .menu button{flex:1;font-size:13px;white-space:nowrap;padding:6px 4px}
@@ -353,9 +360,29 @@
         '<hr><div class="muted">내 조합</div>'+saved.slice(0,5).map((s,i)=>button('load:'+i,esc(s.name))).join('')+
         button('shelf','조합 보관함 ('+saved.length+')','ghost')+'<hr>'+button('import','프롬프트에서 가져오기','ghost');
     }
+    // NAIA's global custom select puts its menu on body, underneath a modal
+    // dialog. Keep the actual pack choices in this panel's touch layer.
+    function choosePack(){
+      const rows=modes();
+      const group=(title,items)=>!items.length?'':'<div class="packSection">'+title+'</div>'+
+        items.map(m=>button('pack',esc(m.label||m.key),'packRow','',
+          'data-pack="'+esc(m.key)+'" aria-pressed="'+(mode===m.key)+'"')).join('');
+      const v5=rows.filter(m=>m.key.startsWith('NAID5'));
+      open('썸네일 팩 선택',
+        group('V5 · 통합 보기',v5.filter(m=>m.virtual))+
+        group('V5 · 개별 팩',v5.filter(m=>!m.virtual))+
+        group('다른 모델',rows.filter(m=>!m.key.startsWith('NAID5')))+
+        group('이름으로 찾기',[{key:'',label:'전체 이름 · 팩 없음'}])+
+        '<div class="muted">설치한 팩만 표시돼요. 다운로드와 업데이트는 원본 Artists에서 할 수 있어요.</div>');
+      $('.popup').scrollTop=0;
+    }
     function renderTools(){
-      const list=modes();
-      $('[data-idx=mode]').innerHTML=option('','전체 이름 · 팩 없음',!mode)+list.map(m=>option(m.key,m.label||m.key,mode===m.key)).join('');
+      const selected=modes().find(m=>m.key===mode);
+      const name=selected?.label||selected?.key||(state?'전체 이름 · 팩 없음':'썸네일 팩 확인 중…');
+      const picker=$('[data-act=packs]');
+      picker.querySelector('span').textContent=name;
+      picker.setAttribute('aria-label','썸네일 팩 선택: '+name);
+      picker.disabled=!state;
       $('[data-idx=filter]').innerHTML=filters().map(([k,n])=>option(k,n,k===filter)).join('');
       $('.menu').innerHTML=[['browse','작가 탐색'],['shelf','조합 보관함'],['compare','화풍 비교']]
         .map(([id,name])=>button(id,name,view===id?'active':'','','aria-pressed="'+(view===id)+'"')).join('');
@@ -391,7 +418,7 @@
       return '<div class="muted">각 조합의 첫 작가 썸네일로 비교합니다.</div><div class="shelf compare">'+
         compared.map((ix,k)=>{
           const s=saved[ix];
-          return '<div><select aria-label="비교할 조합 '+(k+1)+'" data-idx="compare'+k+'">'+
+          return '<div><select data-native-select aria-label="비교할 조합 '+(k+1)+'" data-idx="compare'+k+'">'+
             saved.map((v,j)=>option(j,v.name,j===ix)).join('')+'</select>'+pic(s.rows[0])+
             '<div class="code">'+esc(promptOf(s.rows))+'</div>'+button('load:'+ix,'이 조합 사용','full')+'</div>';
         }).join('')+'</div>';
@@ -480,6 +507,14 @@
         case 'wide':wide=!wide;setLayout();renderTools();return;
         case 'browse':case 'shelf':case 'compare':changeView(name);return;
         case 'refresh':mutating=false;initState();return;
+        case 'packs':choosePack();return;
+        case 'pack':{
+          const key=b.dataset.pack;
+          if(key&&!modes().some(m=>m.key===key)){close();initState();return}
+          close();
+          if(mode===key)return;
+          mode=key;store();renderTools();load(0);return
+        }
         case 'dense':{const offset=page*(dense?24:12);dense=!dense;store();renderTools();load(Math.floor(offset/(dense?24:12)));return}
         case 'filter':applyFilter(filters()[i][0]);return;
         case 'prev':case 'next':load(page+(name==='next'?1:-1));return;
@@ -545,8 +580,8 @@
         '<section class="gallery" aria-label="작가 탐색"><div class="menu"></div><div class="settings">'+
         '<div class="top"><input type="search" aria-label="작가 이름 검색" placeholder="작가 이름 검색" maxlength="180" autocomplete="off">'+
         button('dense','작게')+button('wide','확대','widen','갤러리 크기 전환')+'</div>'+
-        '<div class="top"><select data-idx="mode" aria-label="다운로드한 썸네일 팩"></select>'+
-        '<select data-idx="filter" class="smallOnly" aria-label="작가 분류"></select>'+tool('refresh','↻','썸네일 팩 새로고침')+'</div></div>'+
+        '<div class="top">'+button('packs','<span></span>','packPicker','썸네일 팩 선택','aria-haspopup="dialog"')+
+        '<select data-native-select data-idx="filter" class="smallOnly" aria-label="작가 분류"></select>'+tool('refresh','↻','썸네일 팩 새로고침')+'</div></div>'+
         '<div class="results"></div></section><aside class="edit" aria-label="작가 믹스"></aside><div class="line tray phone"></div></div>'+
         '<div class="layer" hidden><div class="popup" role="dialog" aria-modal="true"></div></div>';
       el.replaceChildren(root);$('input[type=search]').value=search;
@@ -588,7 +623,6 @@
       on('change',e=>{
         const field=e.target, idx=field.dataset.idx;
         if(field.type==='range'){rangeStart=false;store()}
-        else if(idx==='mode'){mode=field.value;store();load(0)}
         else if(idx==='filter')applyFilter(field.value);
         else if(idx?.startsWith('compare')){
           const k=+idx.slice(-1),other=1-k;

@@ -226,7 +226,7 @@
       const search = words.size > perPage ? `<input type="search" aria-label="내 단어 검색" placeholder="내 단어 검색" value="${escape(filter)}" id="bpSearch">` : '';
       return `<section class="fields" aria-label="기본 태그 선택">
         <div class="head"><b class="wide">${escape(presets[current].name)}</b>${changed()?'<small class="wide">수정됨</small>':''}
-          <select id="bpSelect" class="narrow" aria-label="기본 프리셋 선택">${select}<option value="manage">내 프리셋 관리</option></select>
+          <select data-native-select id="bpSelect" class="narrow" aria-label="기본 프리셋 선택">${select}<option value="manage">내 프리셋 관리</option></select>
           ${icon('bundo','undo','되돌리기',null,!undo.length)}
           ${button('bshuffle','⤨ 태그 랜덤','outline','잠기지 않은 태그를 같은 분류에서 변경',null,!shuffleGroups().length)}
         </div>

@@ -4,8 +4,21 @@ window.NaiaStudioTags = function NaiaStudioTags(api) {
   let popup = null;
   let description = null;
   let disposed = false;
+  let owner = null, layer = null, waitTimer = null;
   const style = document.createElement('style');
   style.textContent = `
+    #naiaStudio .ns-dict-layer {
+      position:fixed; inset:0; margin:auto; padding:0; border:0; border-radius:13px;
+      width:min(620px,calc(100vw - 16px)); height:min(460px,calc(100vh - 24px));
+      height:min(460px,calc(100dvh - 24px)); max-width:none; max-height:none;
+      background:#12131e; color:var(--text-primary,#eee); color-scheme:dark; overflow:hidden;
+    }
+    #naiaStudio .ns-dict-layer .tagsearch-popup.ns-dictionary {
+      position:relative; inset:auto!important; width:100%; height:100%; border-radius:inherit;
+    }
+    #naiaStudio .ns-dict-layer .tagsearch-head { min-height:44px; }
+    #naiaStudio .ns-dict-layer .tagsearch-x { min-width:42px; min-height:42px; }
+    #naiaStudio .ns-dict-layer .tagsearch-desc { overflow:auto; overscroll-behavior:contain; }
     .tagsearch-popup.ns-dictionary .tagsearch-searchrow { display:flex; align-items:center; gap:6px; }
     .tagsearch-popup.ns-dictionary .tagsearch-input { min-width:0; flex:1; }
     .tagsearch-popup.ns-dictionary .ns-import-tags {
@@ -57,7 +70,51 @@ window.NaiaStudioTags = function NaiaStudioTags(api) {
   }
 
   const results = new MutationObserver(decorate);
+  // Reuse the host's one live popup, including its search, insert and copy
+  // listeners. A body-level popup would be inert behind the studio's dialog.
+  const visibility = new MutationObserver(syncOverlay);
+  function closeOverlay() {
+    clearTimeout(waitTimer);
+    owner = null;
+    const dialog = layer;
+    layer = null;
+    if (!dialog) return;
+    if (popup && dialog.contains(popup)) {
+      if (popup.style.display !== 'none') popup.querySelector('.tagsearch-x')?.click();
+      document.body.appendChild(popup);
+    }
+    if (dialog.open) dialog.close();
+    dialog.remove();
+  }
+  function syncOverlay() {
+    if (!owner || !popup) return;
+    if (!owner.open || !popup.isConnected) {closeOverlay();return;}
+    if (popup.style.display === 'none') {
+      if (layer) closeOverlay();
+      return;
+    }
+    if (layer) return;
+    clearTimeout(waitTimer);
+    const dialog = document.createElement('dialog');
+    layer = dialog;
+    dialog.className = 'ns-dict-layer';
+    dialog.setAttribute('aria-label', '단어 사전');
+    dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      if (layer === dialog) closeOverlay();
+    });
+    dialog.addEventListener('close', () => { if (layer === dialog) closeOverlay(); });
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog && layer === dialog) closeOverlay();
+    });
+    owner.appendChild(dialog);
+    dialog.appendChild(popup);
+    dialog.showModal();
+    popup.querySelector('.tagsearch-input')?.focus({preventScroll:true});
+  }
   function detach() {
+    if (layer) closeOverlay();
+    visibility.disconnect();
     results.disconnect();
     popup?.querySelector('.ns-import-tags')?.remove();
     description?.querySelector('.ns-save-tag')?.remove();
@@ -82,7 +139,9 @@ window.NaiaStudioTags = function NaiaStudioTags(api) {
       search.appendChild(button);
     }
     results.observe(description, {childList: true});
+    visibility.observe(popup, {attributes:true, attributeFilter:['style']});
     decorate();
+    syncOverlay();
   }
   const roots = new MutationObserver(records => {
     if (popup && !popup.isConnected) detach();
@@ -94,25 +153,37 @@ window.NaiaStudioTags = function NaiaStudioTags(api) {
   roots.observe(document.body, {childList: true});
   document.querySelectorAll('body > .tagsearch-popup').forEach(attach);
 
-  function open() {
+  function open(studio) {
     if (disposed) return false;
+    if (studio?.open) {
+      if (owner) return true;
+      owner = studio;
+      // The host awaits the lazy module before it builds or reopens the popup.
+      waitTimer = setTimeout(() => {
+        if (owner && !layer) {closeOverlay();api.toast('사전을 준비하지 못했어요. 다시 열어 주세요.');}
+      }, 5000);
+    }
     if (popup?.isConnected && popup.style.display !== 'none') {
+      syncOverlay();
       popup.querySelector('.tagsearch-input')?.focus();
       return true;
     }
     const trigger = document.getElementById('tagSearchBtn');
     if (!trigger || trigger.disabled) {
+      closeOverlay();
       api.toast('기존 Tag 검색을 열 수 없어요.');
       return false;
     }
     trigger.click();
+    syncOverlay();
     return true;
   }
   function dispose() {
     disposed = true;
+    closeOverlay();
     roots.disconnect();
     detach();
     style.remove();
   }
-  return {open, dispose};
+  return {open, closeOverlay, dispose};
 };
