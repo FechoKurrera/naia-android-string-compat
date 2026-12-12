@@ -265,6 +265,26 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pagehide',event=>{if(!event.persisted)clearInterval(wakeTimer);});
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-android-tools-open]')){event.preventDefault();if(!settingsFrame.src)settingsFrame.src=panelURL.href;if(!dialog.open)dialog.showModal();}});
 window.__naiaInstallHistoryLibrary?.({request:historyCall,asset:(id,kind)=>historyCall('asset',{id,kind}),sourceAsset:(root_id,relative,kind='thumb')=>historyCall('source_asset',{root_id,relative,kind})});
+// History announces a selection before updating #preview, and also for its
+// separate popup. Refresh only after the main viewer has changed. The host
+// still decides whether Inpaint is available for this mode and result.
+if (typeof window.updateNaiDirectorButton === 'function') {
+  const result = document.getElementById('preview');
+  if (result) {
+    let savedPath = '';
+    const syncHistoryResult = () => {
+      const shown = result.classList.contains('show');
+      const path = shown && result.dataset.source === 'saved' ? result.dataset.path || '' : '';
+      if (path === savedPath) return;
+      savedPath = path;
+      if (path || !shown) window.updateNaiDirectorButton();
+    };
+    new MutationObserver(syncHistoryResult).observe(result, {
+      attributes:true, attributeFilter:['class','data-source','data-path']
+    });
+    syncHistoryResult();
+  }
+}
 })();</script>'''.replace("PANEL_URL", json.dumps(panel_url))
 
 

@@ -22,6 +22,61 @@ import naia_tools_ui as ui
 
 @unittest.skipUnless(sync_playwright, "optional Playwright not installed")
 class StudioFlow(unittest.TestCase):
+    def test_inpaint_after_history_selection_without_new_generation(self):
+        """A fresh page must send the selected history path without an API status refresh."""
+        import naia_folder_open
+        with sync_playwright() as pl:
+            binary = os.environ.get('NAIA_CHROMIUM') or pl.chromium.executable_path
+            if not Path(binary).is_file():
+                self.skipTest('set NAIA_CHROMIUM for the browser contract')
+            browser = pl.chromium.launch(executable_path=binary)
+            page = browser.new_page(viewport={'width':1200,'height':800}, has_touch=True)
+            shell = re.sub(r'<script\b.*?</script>|<link\b[^>]*>', '', (WEB/'index.html').read_text(), flags=re.S)
+            page.route('**/*', lambda r: r.fulfill(body=shell, content_type='text/html; charset=utf-8')
+                       if r.request.url == 'http://localhost:8621/' else r.abort())
+            page.goto('http://localhost:8621/')
+            page.set_default_timeout(3000)
+            host = (WEB/'app.js').read_text()
+            for name in ['onResultHistorySelectionChanged','callResultImageAction','requestResultInpaint',
+                         'displayedImageContext','updateNaiDirectorButton']:
+                start = host.index('function '+name+'(')
+                page.add_script_tag(content=host[start:host.index('\n}',start)+2])
+            for name in ['viewerBindings','resultImageActions','resultHistory']:
+                path = 'features/'+name+'.mjs'
+                source = naia_folder_open.patch_asset(path, (WEB/'js'/path).read_text())
+                source = re.sub(r'^import .*?;$', '', source, flags=re.M)
+                page.add_script_tag(content=source.replace('export function ', 'function '))
+            page.evaluate("""() => {
+                Object.assign(window,{currentMode:'NAI',latestResultBlob:null,naiConfigured:true,
+                    naiDirectorBtn:null,modeSelect:document.querySelector('#modeSelect'),
+                    preview:document.querySelector('#preview'), $:id=>document.getElementById(id),
+                    calls:[],virtualCharacterSession:()=>false,updateResultEnhanceForSavedPath:()=>{},
+                    scheduleResultUnsavedActionRefresh:()=>{},showToast:()=>{},__naiaInstallScreenAgent:()=>{}});
+                window.resultImageActions=createResultImageActions({document,window,fetch,showToast,
+                    getMode:()=>currentMode,getWs:()=>({readyState:1,send:x=>calls.push(JSON.parse(x))})});
+                window.rail=createResultHistoryController({document,window,localStorage,fetch,preview,
+                    emptyMsg:$('emptyMsg'),escHtml:String,showToast,onDiskImageSelected:onResultHistorySelectionChanged});
+                updateNaiDirectorButton();
+            }""")
+            panel = re.findall(r'<script>(.*?)</script>', ui._injection('http://localhost:1234/#test'), re.S)[-1]
+            page.add_script_tag(content=panel)
+            button = page.locator('#resultInpaintBtn')
+            self.assertTrue(button.is_disabled())
+            page.evaluate("preview.dataset.source='preview';preview.classList.add('show')")
+            self.assertTrue(button.is_disabled())
+            page.evaluate("rail.thumbClick('__history_item__/first')")
+            self.assertTrue(button.is_enabled())
+            page.evaluate("rail.thumbClick('__history_item__/second')")
+            self.assertEqual(page.evaluate('calls'), [])
+            button.tap()
+            self.assertEqual(page.evaluate('calls.map(c=>[c.type,c.action,c.source,c.path])'),
+                             [['result_image_action','inpaint','saved','__history_item__/second']])
+            page.evaluate("rail.onCleared({epoch:1,total:0})")
+            self.assertTrue(button.is_disabled())
+            page.evaluate("currentMode='WEBUI';rail.thumbClick('other.png')")
+            self.assertTrue(button.is_disabled())
+            browser.close()
+
     def test_inpaint_wide_preset(self):
         with sync_playwright() as pl:
             binary = os.environ.get('NAIA_CHROMIUM') or pl.chromium.executable_path

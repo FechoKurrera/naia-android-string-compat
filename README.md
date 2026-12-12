@@ -1,4 +1,8 @@
-# NAIA Android 도구 0.2.13
+# NAIA Android 도구 0.2.14
+
+## 0.2.14 히스토리에서 Inpaint 열기
+
+앱을 다시 실행한 뒤 NAI 모드에서 히스토리 사진을 눌러 **Result**에 크게 띄우면 **Inpaint** 버튼이 활성화됩니다. 새 이미지를 생성하거나 API를 다시 연결할 필요가 없습니다.
 
 ## 0.2.13 V5 인페인트 21:9
 
@@ -41,9 +45,9 @@ AI가 NAIA 웹 화면을 확인하고 조작한 뒤 변경된 화면을 확인�
 
 ## 기존 앱 업데이트
 
-이미 업데이트 도구가 있으면 **GitHub 최신 수정본 확인 → 확인한 수정본 적용 → 수정한 확장 다시 불러오기**를 누르고 NAIA 화면을 새로고침합니다. Android 도구에 **0.2.13**이 표시되는지 확인합니다.
+이미 업데이트 도구가 있으면 **GitHub 최신 수정본 확인 → 확인한 수정본 적용 → 수정한 확장 다시 불러오기**를 누르고 NAIA 화면을 새로고침합니다. Android 도구에 **0.2.14**이 표시되는지 확인합니다.
 
-처음 설치하는 경우에만 Settings → Extension의 GitHub 설치에서 [복구·업데이트 도구](https://github.com/FechoKurrera/naia-android-string-compat/tree/android-tools-repair)를 설치하고 신뢰·활성화합니다. **내장 0.2.13 수정본 적용 → 수정한 확장 다시 불러오기**를 누릅니다. 앱 재설치는 필요 없으며 주 도구·보관함·페어링·기존 설정을 유지합니다.
+처음 설치하는 경우에만 Settings → Extension의 GitHub 설치에서 [복구·업데이트 도구](https://github.com/FechoKurrera/naia-android-string-compat/tree/android-tools-repair)를 설치하고 신뢰·활성화합니다. **내장 0.2.14 수정본 적용 → 수정한 확장 다시 불러오기**를 누릅니다. 앱 재설치는 필요 없으며 주 도구·보관함·페어링·기존 설정을 유지합니다.
 
 ## 0.2.9 내장 저장공간에서 사진 가져오기
 
