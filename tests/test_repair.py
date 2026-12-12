@@ -130,7 +130,7 @@ class RepairTests(unittest.TestCase):
 
     def test_account_migration_keeps_installed_updater_and_gallery(self):
         metadata = json.loads((ROOT / "extension.json").read_bytes())
-        self.assertEqual((metadata["id"], metadata["version"]), (repair.REPAIR_ID, "1.1.3"))
+        self.assertEqual((metadata["id"], metadata["version"]), (repair.REPAIR_ID, "1.1.4"))
         self.assertNotEqual(repair.REPAIR_ID, "naia_android_tools_repair")
         old_updater = self.root / "naia_android_tools_repair"
         old_updater.mkdir()

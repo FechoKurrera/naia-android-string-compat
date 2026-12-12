@@ -4,11 +4,11 @@
   "main": {
     "files": {
       "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
-      "NOTICE.txt": "774bea8b8dcdb7cd17d3c4715d3e17e8955c9f69bd21670ad623b8bc07d75560",
-      "README.md": "a1c1a0dd071399e72dec2bf65fe6d739c4cc2a5e8faabef6f80e56b3772ea089",
+      "NOTICE.txt": "e7f9e44858da9ce0c414c3ecf81335bcb9f4cfed3fb2003d3c0527467bd6e0e0",
+      "README.md": "e44526204f945cc3b799089f18996b343bfbd2e4f70b4de23ecd2eddb9b96c64",
       "android_tools_panel.html": "2455991812582ad03ab337bb7886ab56a6d4f465bff6d22af936911ed57774b2",
-      "extension.json": "45e1d6c9f62ecab7847c27841d258bd40ba0be6185a5cf9d93181f83ccf2acab",
-      "main.py": "47fc7785e1369127aedecb9cb8ca4b635d0a0a1b3bbd435f871cd588d2541b44",
+      "extension.json": "c5596ed33a76acf9299417be59648b7c4b20e361ace1cf70abe1034c11e4bb07",
+      "main.py": "09370cdbc802c83365c6be071af41210387065c850cffa4b6c36ba2d0d91f598",
       "naia_android_tree.py": "972334b4ac3499f52d0e5534db06ab5da441365f7c3db049c9ddd4bf40889e26",
       "naia_artist_memory.py": "bfc933f608024bf34477a2d993406516516a3e9395124796bc0b593c9c046b9d",
       "naia_autocomplete.py": "36f76720f028354b46206ede3f4b0ce0899fcb02726608dead124bf982ed9130",
@@ -27,7 +27,7 @@
       "naia_studio_base.js": "e783947e2eb87a86e077712b9d67d5f6b44d17c11e6cd1ea3b5ed16301025923",
       "naia_studio_import.js": "8894f97da0183333e12b6de3983ac6d2066f294249dcf6d3b957bcd1a2b5835b",
       "naia_studio_tags.js": "ad6298fdd192455740dafffa5ad04549ee186365711232cb543f56bf68b98dfd",
-      "naia_tools_ui.py": "d090a1bae70017b3256ab6b2a3a099a2d76d43f2ba7e7841c54c1ff2ec187d2e",
+      "naia_tools_ui.py": "315d349dd108fcb8dc3bc144888d12e1c2cc8d8a41be911585f409d3a0ac9d9a",
       "promptserver-source-manifest.json": "5ccda4e0c0c985e11cbceeec23ca8f5e4d56f591038e4cadef1204f9517ae81e",
       "vendor/html2canvas-1.4.1.min.js": "e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb",
       "vendor/html2canvas-LICENSE.txt": "86200ce4e92d9a22c41c8647a55f7a5fddff304ff89b4d36ecc699ed8c123d2c"
@@ -110,6 +110,6 @@
       ]
     }
   },
-  "sha256": "438788762549378f2349b8c0da947ec48cb0bc0bd57e07619ccac32dd674535f",
-  "target_version": "0.2.12"
+  "sha256": "3a26f07aa3362cb5c9d8a26e350f9e29b4abead3faa9da8bdf0313482e02728e",
+  "target_version": "0.2.13"
 }
