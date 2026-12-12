@@ -170,6 +170,11 @@ class ToolsUITests(unittest.TestCase):
                 self.assertIn(b"naia-android-autocomplete-v1", response.body)
                 self.assertEqual(response.headers["cache-control"], "no-store")
                 self.assertEqual(source.read_bytes(), original)
+                canvas = "features/inpaintCanvasPanel.mjs"
+                response = routes._web_asset(web_root / "js", canvas, default_media_type="text/javascript")
+                self.assertIn("1792×768 · 21:9 · Anlas", response.body.decode())
+                self.assertEqual(response.headers["cache-control"], "no-store")
+                self.assertEqual(ui._patch_inpaint_canvas(response.body.decode()), response.body.decode())
                 later = lambda *args, **kwargs: None
                 routes._web_file = later
             finally:

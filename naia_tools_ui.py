@@ -279,6 +279,27 @@ def _patch_dictionary(text):
     }""", 1)
 
 
+def _patch_inpaint_canvas(text):
+    """Add one paid landscape size to V5's local menu, not the shared random pool."""
+    groups = "    const groups = sizeGroups();"
+    label = ">${escHtml(label)}</option>"
+    picker = 'data-ic="size" ${off}'
+    if text.count(groups) != 1 or text.count(label) != 1:
+        return text
+    # The host flattens optgroups on touch screens. Keep cost in the visible
+    # caption and only the numeric size in the canvas_size command.
+    text = text.replace(groups, groups + """
+    const wide = '1792 x 768';
+    if (!groups.some(g => g.items.some(s => bare(s) === bare(wide)))) {
+      groups.push({label: '21:9', items: [wide]});
+    }""", 1)
+    # On narrow screens only the collapsed button is too small for the caption.
+    if text.count(picker) == 1:
+        compact = "w === 1792 && h === 768 && window.innerWidth <= 600 ? '21:9' : ''"
+        text = text.replace(picker, picker + ' data-custom-select-label="${' + compact + '}"', 1)
+    return text.replace(label, ">${bare(label) === bare(wide) ? '1792×768 · 21:9 · Anlas' : escHtml(label)}</option>", 1)
+
+
 def _response_text(response):
     if getattr(response, "status_code", 200) != 200:
         raise RuntimeError("NAIA 화면 파일을 읽지 못했습니다.")
@@ -336,6 +357,8 @@ def install_ui(controller, folder_module, memory_module, autocomplete_module=Non
 
     def web_asset(root, asset_path, *, default_media_type="application/octet-stream"):
         previous = previous_asset(root, asset_path, default_media_type=default_media_type)
+        if active and Path(root).resolve() == asset_root and asset_path == "features/inpaintCanvasPanel.mjs":
+            return wrap_response(previous, _patch_inpaint_canvas(_response_text(previous)), "text/javascript")
         if active and Path(root).resolve() == asset_root and asset_path == "features/tagSearchPopup.mjs":
             return wrap_response(previous, _patch_dictionary(_response_text(previous)), "text/javascript")
         if active and Path(root).resolve() == asset_root and asset_path in assets:

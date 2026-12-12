@@ -301,7 +301,7 @@ class Controller:
              "help": "원작자 GitHub에서 검증된 실행 파일을 받아 이 기기 안에서 시작합니다. 생성은 실행하지 않습니다."},
             {"key": "comic_status", "type": "action", "label": "Comic Maker 연결 상태 확인",
              "help": message},
-        ], title="Android 도구 0.2.12", on_action=self.panel_action)
+        ], title="Android 도구 0.2.13", on_action=self.panel_action)
 
     def panel_action(self, key):
         if key == "help":

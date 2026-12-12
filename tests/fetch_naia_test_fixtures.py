@@ -13,6 +13,8 @@ FILES = {'app/backend/server/result_display_routes.py': '72ffd5fbedc2b918f0340e0
  'app/web/remote/js/features/artistThumbTab.mjs': 'fc7570e445530b28d69991d4fbc56561593676c69ad11bdda409efba105faf9d',
  'app/web/remote/js/features/customSelects.mjs': '8e4ecda931780c73655fc99110980607434b3ea1fbcea39906fb71ad82acbb59',
  'app/web/remote/js/features/imageActionPopup.mjs': '746fcf3b51275421912286c7e6be5c0a05fa4f61aba50325d71b07ab7c5cb8c2',
+ 'app/web/remote/js/features/inpaintCanvasPanel.mjs': 'eeb89ef7a71f4b9926aa5db0d2bc17da3fbdcbcd51c51531a8ca109398540c1b',
+ 'app/web/remote/js/features/posStage.mjs': '8a9069985170449483b890289ccb8cb09e3f017f1e0c12d5dc111a7d07863487',
  'app/web/remote/js/features/resultContextMenu.mjs': 'def28df6bb486490f82297346a6aa5058855a8b76f0a60f6f0cbd6316858413d',
  'app/web/remote/js/features/resultHistory.mjs': '4e518f97c439f2a3d2bc2114cfcca35daee990cc499c4a58b4f3555a5a48575b',
  'app/web/remote/js/features/tagAssist.mjs': 'a27dd966a35e8ba73000ccb815fe7de82dfccd87eb1386472d46c3b6b7a148bb',

@@ -22,6 +22,68 @@ import naia_tools_ui as ui
 
 @unittest.skipUnless(sync_playwright, "optional Playwright not installed")
 class StudioFlow(unittest.TestCase):
+    def test_inpaint_wide_preset(self):
+        with sync_playwright() as pl:
+            binary = os.environ.get('NAIA_CHROMIUM') or pl.chromium.executable_path
+            if not Path(binary).is_file():
+                self.skipTest('set NAIA_CHROMIUM for the browser contract')
+            modules = WEB/'js/features'
+            canvas = ui._patch_inpaint_canvas((modules/'inpaintCanvasPanel.mjs').read_text())
+            def serve(route):
+                path = urlparse(route.request.url).path
+                if path == '/':
+                    route.fulfill(content_type='text/html; charset=utf-8', body=(
+                        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                        '<div class="viewer" style="width:100vw;height:95vh;position:relative">'
+                        '<div class="inpaint-canvas-panel" hidden></div></div>'))
+                elif path == '/inpaintCanvasPanel.mjs':
+                    route.fulfill(content_type='text/javascript', body=canvas)
+                elif path in ('/customSelects.mjs', '/posStage.mjs'):
+                    route.fulfill(content_type='text/javascript', path=modules/path[1:])
+                else:
+                    route.abort()
+            browser = pl.chromium.launch(executable_path=binary)
+            page = browser.new_page(viewport={'width':1200,'height':800}, has_touch=True)
+            page.set_default_timeout(3000)
+            page.route('**/*', serve)
+            page.goto('http://localhost:8621/')
+            if (WEB/'style.css').exists():
+                page.add_style_tag(path=str(WEB/'style.css'))
+            page.evaluate("""async () => {
+                const {createCustomSelectController} = await import('/customSelects.mjs');
+                const {createInpaintCanvasPanel} = await import('/inpaintCanvasPanel.mjs');
+                createCustomSelectController({document,window}).start();
+                window.sent=[];
+                window.bands=[{label:'Normal',resolutions:['832 x 1216']}];
+                const dock=createInpaintCanvasPanel({
+                    panel:document.querySelector('.inpaint-canvas-panel'),escHtml:String,
+                    getResolutionBands:()=>bands, setModuleParam:(...args)=>sent.push(args),
+                    onGenerate:()=>sent.push('generate')
+                });
+                window.draw=(w,h)=>dock.render({active:true, canvas_supported:true,
+                    canvas_width:w,canvas_height:h,window_id:1,has_mask:true});
+                draw(832,1216);
+            }""")
+            size = page.locator('select[data-ic=size]')
+            self.assertEqual(size.input_value(),'832 x 1216')
+            page.locator('.custom-ic-select .custom-select-button').tap()
+            opt = page.get_by_role('option',name='1792×768 · 21:9 · Anlas')
+            opt.tap()
+            self.assertEqual(page.evaluate('sent'), [['img2img','canvas_size','1792 x 768']])
+            self.assertEqual(page.evaluate('bands[0].resolutions'), ['832 x 1216'])
+            page.evaluate('draw(1792,768)')
+            caption = page.locator('.custom-ic-select .custom-select-label')
+            self.assertEqual(caption.inner_text(),'1792×768 · 21:9 · Anlas')
+            page.set_viewport_size({'width':390, 'height':800})
+            for bands in [[], [{'label':'Other','resolutions':['1792 x 768']}]]:
+                page.evaluate('v=>{window.bands=v;draw(1792,768)}',bands)
+                self.assertEqual(size.input_value(),'1792 x 768')
+                self.assertEqual(size.locator('option[value="1792 x 768"]').count(),1)
+                self.assertEqual(caption.inner_text(),'21:9')
+            page.locator('.custom-ic-select .custom-select-button').tap()
+            self.assertTrue(opt.evaluate("el=>el.scrollWidth<=el.clientWidth+1"))
+            browser.close()
+
     def test_prompt_dictionary_and_artist_workflow(self):
         with sync_playwright() as pl:
             binary = os.environ.get('NAIA_CHROMIUM') or pl.chromium.executable_path
